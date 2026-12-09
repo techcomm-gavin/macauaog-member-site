@@ -1,0 +1,23 @@
+# 靜態站快取策略
+# HTML 一律不快取，確保登入狀態與安裝步驟即時更新
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|htm)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header unset ETag
+  </FilesMatch>
+
+  # 已帶版本號的 JS/CSS/圖片可短期快取
+  <FilesMatch "\.(js|css|svg|png|jpg|jpeg|webp|woff2)$">
+    Header set Cache-Control "public, max-age=3600"
+  </FilesMatch>
+</IfModule>
+
+# 確保 .html 走正確類型
+AddType text/html .html
+DirectoryIndex index.html
+
+# 隱藏敏感檔
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>

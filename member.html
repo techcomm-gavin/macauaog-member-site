@@ -1,0 +1,47 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的出席記錄 | My attendance — 澳門神召會</title>
+<link rel="stylesheet" href="/assets/style.css?v=20261209a">
+<style>
+  .ev-group { border: 1px solid var(--grey-200); border-radius: var(--radius); background: #fff; overflow: hidden; }
+  .ev-head { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; padding: 14px 18px; background: #fcfdfc; border-bottom: 1px solid var(--grey-200); }
+  .ev-body { padding: 4px 18px 12px; }
+  .ev-line { display: flex; gap: 12px; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--grey-200); font-size: 15px; }
+  .ev-line:last-child { border-bottom: 0; }
+</style>
+<link rel="icon" href="/assets/favicon.svg?v=20261209a" type="image/svg+xml">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/"><span class="brand-mark">AOG</span><span data-i18n="brand.name">澳門神召會</span></a>
+    <nav class="nav">
+      <a href="/" data-i18n="nav.home">首頁</a>
+      <span data-nav-auth></span>
+      <button class="lang-switch" type="button">EN</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="row between" style="margin-bottom:18px">
+    <div>
+      <h1 data-i18n="member.title">我的出席記錄</h1>
+      <p class="muted small" style="margin:0" data-i18n="member.lede">按聚會分類的出席記錄。</p>
+    </div>
+    <div class="small muted" id="me-line"></div>
+  </div>
+
+  <div class="stat-row" id="stats" style="margin-bottom:20px"></div>
+
+  <div class="grid" id="history">
+    <div class="card muted">載入中…</div>
+  </div>
+</main>
+
+<script type="module" src="/assets/member-20261209a.js"></script>
+</body>
+</html>

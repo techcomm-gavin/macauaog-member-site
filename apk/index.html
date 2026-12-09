@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下載中… | Downloading — 澳門神召會</title>
+<style>
+  body { font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; background: #f9f9f9; color: #011835; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 24px; text-align: center; }
+  a { color: #008a20; }
+  .btn { display: inline-block; background: #008a20; color: #fff; padding: 14px 26px; border-radius: 10px; text-decoration: none; margin-top: 12px; }
+</style>
+<link rel="icon" href="/assets/favicon.svg?v=20261209a" type="image/svg+xml">
+</head>
+<body>
+<div>
+  <h2>正在前往最新版本…</h2>
+  <p id="hint">Redirecting to the latest APK…</p>
+  <p><a href="/download/">返回下載頁 / Back to download page</a></p>
+</div>
+
+<script>
+(async () => {
+  const FALLBACK = '/download/';
+  try {
+    const res = await fetch('/api/collections/downloads/records/aogmemberapk001', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const r = await res.json();
+    const file = r.apk || r.file;
+    if (r.id && file) {
+      const target = `/api/files/downloads/${encodeURIComponent(r.id)}/${encodeURIComponent(file)}`;
+      location.replace(target);
+      return;
+    }
+    throw new Error('no file');
+  } catch (e) {
+    document.getElementById('hint').innerHTML =
+      '暫時未能取得下載連結，請稍後再試。<br><a class="btn" href="' + FALLBACK + '">前往下載頁</a>';
+  }
+})();
+</script>
+</body>
+</html>

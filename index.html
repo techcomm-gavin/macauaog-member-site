@@ -1,0 +1,157 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>澳門神召會 · 會員打卡系統 | Macau AOG Member Check-in</title>
+<meta name="description" content="澳門神召會（加拿大神召會澳門）會員系統：以電郵 OTP 登入，查看聚會出席記錄；聚會簽到使用會員 App（BLE / NFC 設備認證）。">
+<link rel="stylesheet" href="/assets/style.css?v=20261209a">
+<style>
+  .gather-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .gather { background: #fff; border: 1px solid var(--grey-200); border-radius: var(--radius); padding: 16px 18px; }
+  .gather h3 { margin-bottom: 6px; }
+  .gather .meta { font-size: 14px; color: var(--grey-600); }
+</style>
+<link rel="icon" href="/assets/favicon.svg?v=20261209a" type="image/svg+xml">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/"><span class="brand-mark">AOG</span><span data-i18n="brand.name">澳門神召會</span></a>
+    <nav class="nav">
+      <a href="/" class="active" data-i18n="nav.home">首頁</a>
+      <a href="/#gatherings" data-i18n="nav.events">聚會</a>
+      <a href="/privacy.html" data-i18n="nav.privacy">私隱</a>
+      <span data-nav-auth></span>
+      <button class="lang-switch" type="button">EN</button>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <p class="tagline" data-i18n="home.tagline">敬拜讚美 • 列國禱告 • 信徒合一</p>
+    <h1 data-i18n="home.title">門徒小組教會</h1>
+    <p class="lede" data-i18n="home.lede">歡迎回家。以登記電郵登入，即可查看你的出席記錄；聚會簽到請使用會員 App。</p>
+    <div class="hero-actions">
+      <a class="btn" href="/login.html" data-i18n="home.cta.signin" data-auth-cta="hero">會員登入</a>
+      <a class="btn secondary" href="/download/" data-i18n="home.cta.app">下載會員 App</a>
+    </div>
+  </div>
+</section>
+
+<main class="wrap">
+  <section class="card">
+    <div class="row between">
+      <div>
+        <h2 data-i18n="home.today">今日聚會</h2>
+        <p class="en">Today's gatherings</p>
+      </div>
+    </div>
+    <div id="today" class="stack"><span class="muted" data-i18n="common.loading">載入中…</span></div>
+  </section>
+
+  <section id="gatherings" class="card">
+    <h2 data-i18n="home.gatherings">我們的聚會</h2>
+    <p class="muted" data-i18n="home.gatherings.lede">主日崇拜、兒童主日、青年牧區、晨更禱告與小組，都在同一屋簷下。</p>
+    <div id="gatherings-list" class="gather-list"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="home.contact">聚會地點</h2>
+    <p class="en">Where we meet</p>
+    <p>澳門東望洋街 15 號 E<br><span class="en">15-E Rua de Ferreira do Amaral, Macau</span></p>
+    <p class="small muted">電話 <a href="tel:+85328375472">(853) 2837 5472</a> · 電郵 <a href="mailto:maogmac2017@gmail.com">maogmac2017@gmail.com</a></p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div>澳門神召會（加拿大神召會澳門）<br><span class="small">Macau AOG — Canadian Assemblies of God, Macau</span></div>
+    <div class="small"><a href="/privacy.html">私隱政策與個資聲明</a> · <a href="/login.html" data-i18n="nav.signin" data-auth-cta="footer">會員登入</a></div>
+  </div>
+</footer>
+
+<script type="module">
+import {
+  pb, t, initLangSwitch, initHeader, esc, fmtDate, currentUser,
+  seriesSpec, seriesNext, seriesWindow, seriesOccurrenceOnDateKey, weekdayLabel,
+  hoursText, moDateKey, fmtHM, fmtDateKey,
+} from '/assets/app-20261209a.js';
+
+initLangSwitch();
+initHeader();
+window.addEventListener('langchange', () => { render(); });
+
+let cache = [];
+
+function chipFor(ev) {
+  const now = Date.now();
+  if (!ev.is_active) return `<span class="chip off">停用 / Inactive</span>`;
+  if (seriesWindow(ev, now)) return `<span class="chip open">打卡時段開放 · Open</span>`;
+  const today = seriesOccurrenceOnDateKey(ev, moDateKey(now));
+  if (today) {
+    if (now < today.open) return `<span class="chip off">今日 ${esc(fmtHM(today.start))} 開始 · Not yet</span>`;
+    return `<span class="chip off">今日場次已結束 · Ended</span>`;
+  }
+  const next = seriesNext(ev, now);
+  return next
+    ? `<span class="chip off">下次 Next ${esc(fmtDateKey(next.dateKey))} ${esc(fmtHM(next.start))}</span>`
+    : `<span class="chip off">—</span>`;
+}
+
+function seriesLine(ev) {
+  const s = seriesSpec(ev);
+  if (s.hh == null) return '時間待定 TBA';
+  const endH = s.hh * 60 + s.mm + s.durationMinutes;
+  const endHM = `${String(Math.floor((endH % 1440) / 60)).padStart(2, '0')}:${String(endH % 60).padStart(2, '0')}`;
+  return `每週 ${weekdayLabel(ev)} · ${s.startTime} – ${endHM}（${hoursText(s.durationMinutes)}）`;
+}
+
+function render() {
+  const list = document.querySelector('#gatherings-list');
+  const todayHost = document.querySelector('#today');
+  if (!list) return;
+  if (!cache.length) {
+    list.innerHTML = `<p class="muted">${esc(t('common.empty'))}</p>`;
+    todayHost.innerHTML = `<p class="muted">${esc(t('common.empty'))}</p>`;
+    return;
+  }
+  list.innerHTML = cache.map((ev) => `
+    <article class="gather">
+      <h3>${esc(ev.title)}</h3>
+      ${ev.description ? `<p class="small muted">${esc(ev.description).slice(0, 120)}</p>` : ''}
+      <p class="meta">${esc(ev.location_name || '—')}</p>
+      <p class="meta num">${esc(seriesLine(ev))}</p>
+      <p>${chipFor(ev)}</p>
+    </article>`).join('');
+
+  // today's gatherings (weekly series → 今日有場次者)
+  const todayKey = moDateKey(Date.now());
+  const todays = cache
+    .map((ev) => ({ ev, occ: seriesOccurrenceOnDateKey(ev, todayKey) }))
+    .filter((x) => x.occ)
+    .sort((a, b) => a.occ.start - b.occ.start);
+  const source = todays.length
+    ? todays
+    : cache.map((ev) => ({ ev, occ: seriesNext(ev, Date.now()) }))
+      .filter((x) => x.occ)
+      .sort((a, b) => a.occ.start - b.occ.start)
+      .slice(0, 3);
+  todayHost.innerHTML = source.map(({ ev, occ }) => `
+    <div class="row between" style="border-bottom:1px solid var(--grey-200);padding-bottom:10px">
+      <div><strong>${esc(ev.title)}</strong><br><span class="small muted">${esc(ev.location_name || '—')} · ${esc(fmtHM(occ.start))}–${esc(fmtHM(occ.end))}</span></div>
+      <div class="num small muted">${esc(fmtDateKey(occ.dateKey))}${todays.length ? '' : '<br><span class="muted">下次 Next</span>'}</div>
+    </div>`).join('') + (currentUser() ? '' : `<p class="small muted">${esc(t('login.lede'))}</p>`);
+}
+
+try {
+  const res = await pb.collection('events').getList(1, 50, { sort: 'starts_at', filter: 'is_active = true' });
+  cache = res.items;
+} catch (e) {
+  cache = [];
+}
+render();
+</script>
+</body>
+</html>

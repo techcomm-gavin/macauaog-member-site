@@ -1,0 +1,227 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>會員登入 | Member sign in — 澳門神召會</title>
+<link rel="stylesheet" href="/assets/style.css?v=20261209a">
+<link rel="icon" href="/assets/favicon.svg?v=20261209a" type="image/svg+xml">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/"><span class="brand-mark">AOG</span><span data-i18n="brand.name">澳門神召會</span></a>
+    <nav class="nav">
+      <a href="/" data-i18n="nav.home">首頁</a>
+      <a href="/privacy.html" data-i18n="nav.privacy">私隱</a>
+      <button class="lang-switch" type="button">EN</button>
+    </nav>
+  </div>
+</header>
+
+<main class="login-wrap">
+  <div class="login-card card">
+    <h2 data-i18n="login.title">會員登入</h2>
+    <p class="muted small" data-i18n="login.lede">帳號由教會辦公室開設。輸入登記電郵，我們會寄出六位數驗證碼。</p>
+
+    <!-- step 1: email -->
+    <form id="step-email" class="steps" novalidate>
+      <div class="field">
+        <label for="email"><span data-i18n="login.email">電郵</span><span class="en">Email</span></label>
+        <input id="email" name="email" type="email" inputmode="email" autocomplete="email" required>
+        <span class="err hidden" id="email-err"></span>
+      </div>
+      <label class="row small" style="gap:8px;align-items:flex-start">
+        <input type="checkbox" id="as-admin-toggle" style="width:auto;min-height:auto;margin-top:4px">
+        <span><span data-i18n="login.asAdmin">以管理人員身份登入</span><span class="en" data-i18n="login.asAdmin.hint">此選項只表示意圖，權限一律由後台角色決定。</span></span>
+      </label>
+      <button class="btn block" type="submit" data-i18n="login.send">發送驗證碼</button>
+      <p class="small muted" style="margin:0">未有帳號請聯絡教會辦公室。<span class="en">No account yet? Please contact the church office.</span></p>
+    </form>
+
+    <!-- step 2: code -->
+    <form id="step-code" class="steps hidden" novalidate>
+      <p class="small" id="sent-note">驗證碼已寄出，請檢查電郵。</p>
+      <div class="field">
+        <label for="otp"><span data-i18n="login.code">驗證碼</span><span class="en">Verification code</span></label>
+        <div class="otp-boxes">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="digit 1">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 2">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 3">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 4">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 5">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 6">
+        </div>
+        <span class="hint" id="expire-hint">驗證碼 15 分鐘內有效。</span>
+        <span class="err hidden" id="otp-err"></span>
+      </div>
+      <button class="btn block" type="submit" data-i18n="login.verify">登入</button>
+      <div class="row between small">
+        <button class="btn secondary small" type="button" id="resend-btn">重新發送</button>
+        <button class="btn secondary small" type="button" id="back-btn">更改電郵</button>
+      </div>
+    </form>
+
+    <p class="small muted hidden" id="status" role="status"></p>
+  </div>
+</main>
+
+<script type="module">
+import { pb, t, initLangSwitch, initHeader, currentUser, esc } from '/assets/app-20261209a.js';
+
+initLangSwitch();
+initHeader();
+
+const qs = new URLSearchParams(location.search);
+const nextParam = qs.get('next') || '';
+const stepEmail = document.querySelector('#step-email');
+const stepCode = document.querySelector('#step-code');
+const emailInput = document.querySelector('#email');
+const emailErr = document.querySelector('#email-err');
+const otpErr = document.querySelector('#otp-err');
+const statusEl = document.querySelector('#status');
+const digits = [...document.querySelectorAll('.otp-digit')];
+const resendBtn = document.querySelector('#resend-btn');
+
+let otpId = null;
+let emailValue = '';
+let cooldown = 0;
+let timer = null;
+
+// already signed in → go on
+const existing = currentUser();
+if (existing) {
+  location.replace(nextParam || (existing.is_admin ? '/admin.html' : '/member.html'));
+}
+
+function setStatus(msg, isErr = false) {
+  statusEl.textContent = msg;
+  statusEl.classList.toggle('hidden', !msg);
+  statusEl.style.color = isErr ? 'var(--danger-600)' : 'var(--grey-600)';
+}
+
+function startCooldown(sec) {
+  cooldown = sec;
+  clearInterval(timer);
+  const paint = () => {
+    resendBtn.disabled = cooldown > 0;
+    resendBtn.textContent = cooldown > 0 ? `${t('login.resend')} (${cooldown}s)` : t('login.resend');
+    if (cooldown > 0) cooldown -= 1;
+    else clearInterval(timer);
+  };
+  paint();
+  timer = setInterval(paint, 1000);
+}
+
+async function requestOtp(email) {
+  const res = await fetch('/api/collections/members/request-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try { const j = await res.json(); msg = j.message || msg; } catch {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+stepEmail.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  emailErr.classList.add('hidden');
+  const email = (emailInput.value || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    emailErr.textContent = '請輸入有效電郵 / Enter a valid email';
+    emailErr.classList.remove('hidden');
+    return;
+  }
+  const btn = stepEmail.querySelector('button[type=submit]');
+  btn.disabled = true;
+  setStatus(t('common.loading'));
+  try {
+    const data = await requestOtp(email);
+    otpId = data.otpId;
+    emailValue = email;
+    stepEmail.classList.add('hidden');
+    stepCode.classList.remove('hidden');
+    setStatus('');
+    document.querySelector('#sent-note').textContent = `${t('login.sent')} ${email}`;
+    digits[0].focus();
+    startCooldown(60);
+  } catch (err) {
+    setStatus(`${t('common.error')}: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+digits.forEach((el, i) => {
+  el.addEventListener('input', () => {
+    el.value = el.value.replace(/\D/g, '').slice(0, 1);
+    if (el.value && i < digits.length - 1) digits[i + 1].focus();
+    if (digits.every((d) => d.value)) stepCode.requestSubmit();
+  });
+  el.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Backspace' && !el.value && i > 0) digits[i - 1].focus();
+  });
+  el.addEventListener('paste', (ev) => {
+    const txt = (ev.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+    if (!txt) return;
+    ev.preventDefault();
+    txt.split('').forEach((ch, k) => { if (digits[k]) digits[k].value = ch; });
+    (digits[txt.length - 1] || digits[5]).focus();
+    if (txt.length === 6) stepCode.requestSubmit();
+  });
+});
+
+stepCode.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  otpErr.classList.add('hidden');
+  const code = digits.map((d) => d.value).join('');
+  if (code.length !== 6) {
+    otpErr.textContent = '請輸入六位數驗證碼 / Enter the six-digit code';
+    otpErr.classList.remove('hidden');
+    return;
+  }
+  const btn = stepCode.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    const auth = await pb.collection('members').authWithOTP(otpId, code);
+    const user = auth.record || pb.authStore.record;
+    const target = nextParam || (user?.is_admin ? '/admin.html' : '/member.html');
+    location.replace(target);
+  } catch (err) {
+    const msg = (err?.status === 400 || err?.status === 404)
+      ? '驗證碼錯誤或已失效，請重新發送 / Code is wrong or expired'
+      : err.message;
+    otpErr.textContent = msg;
+    otpErr.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+resendBtn.addEventListener('click', async () => {
+  resendBtn.disabled = true;
+  try {
+    const data = await requestOtp(emailValue);
+    otpId = data.otpId;
+    digits.forEach((d) => { d.value = ''; });
+    digits[0].focus();
+    setStatus(t('login.sent'));
+    startCooldown(60);
+  } catch (err) {
+    setStatus(`${t('common.error')}: ${err.message}`, true);
+  }
+});
+
+document.querySelector('#back-btn').addEventListener('click', () => {
+  stepCode.classList.add('hidden');
+  stepEmail.classList.remove('hidden');
+  digits.forEach((d) => { d.value = ''; });
+  setStatus('');
+});
+</script>
+</body>
+</html>

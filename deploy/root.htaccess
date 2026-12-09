@@ -1,0 +1,39 @@
+# member.macauaog.org — 根目錄入口
+# 實際檔案由 GitHub repo techcomm-gavin/macauaog-member-site 自動部署到 /portal/
+# push 後 Hostinger webhook 會更新 /portal/，對外網址不變。
+#
+# 這份檔案位於 public_html/.htaccess（不在 repo 的部署目錄內），
+# 修改時請直接上傳到網站根目錄，切勿用「部署本地目錄」覆蓋整個網站根目錄，
+# 否則會刪除 /portal/ 目錄與本檔。
+
+RewriteEngine On
+
+# /api/ 交由後端處理，不改寫
+RewriteCond %{REQUEST_URI} ^/api/ [NC]
+RewriteRule ^ - [L]
+
+# 已指向 /portal/ 的請求不再改寫
+RewriteCond %{REQUEST_URI} ^/portal/ [NC]
+RewriteRule ^ - [L]
+
+# 其餘全部轉到 /portal/
+RewriteRule ^(.*)$ /portal/$1 [L]
+
+# HTML 不快取，確保安裝步驟與登入狀態即時更新
+<FilesMatch "\.(html|htm)$">
+  Header set Cache-Control "no-cache, no-store, must-revalidate"
+  Header set Pragma "no-cache"
+  Header unset ETag
+</FilesMatch>
+
+# 靜態資源快取 1 小時
+<FilesMatch "\.(js|css|svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$">
+  Header set Cache-Control "public, max-age=3600"
+</FilesMatch>
+
+DirectoryIndex index.html
+
+# 隱藏檔（含 .git）不對外
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
