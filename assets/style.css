@@ -15,6 +15,7 @@
   --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(1, 24, 53, .06), 0 8px 24px rgba(1, 24, 53, .06);
   --maxw: 1120px;
+  --rail-w: 232px;
 }
 
 * { box-sizing: border-box; }
@@ -167,8 +168,8 @@ table { min-width: 640px; }
   .panel-head > .filters { grid-template-columns: 1fr; }
 }
 
-/* ---------- tabs (admin) ---------- */
-.admin-shell { display: grid; grid-template-columns: 232px 1fr; gap: 24px; align-items: start; }
+/* ---------- tabs (admin)：左側全高側邊欄 + 主內容自適應填滿 ---------- */
+.admin-shell { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 24px; align-items: start; }
 .rail { position: sticky; top: 78px; display: grid; gap: 4px; }
 .rail button {
   text-align: left; padding: 11px 14px; border-radius: var(--radius-sm); border: 1px solid transparent;
@@ -176,10 +177,44 @@ table { min-width: 640px; }
 }
 .rail button:hover { background: var(--green-50); }
 .rail button.active { background: #fff; border-color: var(--green-700); color: var(--green-800); font-weight: 500; }
+.rail button .en { font-size: 12px; line-height: 1.35; }
+
+/* 後台頁：取消置中留白，菜單固定貼齊螢幕最左緣並縱向撐滿整個視窗高度 */
+body.admin { padding-left: var(--rail-w); }
+body.admin .wrap { max-width: none; width: 100%; margin: 0; padding: 22px 26px 72px; }
+body.admin .admin-shell { display: block; }
+body.admin .rail {
+  position: fixed; top: 0; left: 0; bottom: 0; width: var(--rail-w);
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 18px 12px 20px; overflow-y: auto; overscroll-behavior: contain;
+  background: #fff; border-right: 1px solid var(--grey-200); z-index: 60;
+}
+body.admin .rail::before {
+  content: "管理後台 Admin"; display: block; margin: 0 2px 10px; padding: 0 12px 12px;
+  font-size: 12.5px; letter-spacing: .1em; color: var(--grey-600);
+  border-bottom: 1px solid var(--grey-200);
+}
+body.admin .rail button { width: 100%; padding: 10px 14px; }
+body.admin main { min-width: 0; }
+
+/* 表格撐滿主內容區：欄寬依內容分配、長文字自動換行、不出現橫向滾動條 */
+body.admin .table-wrap { max-width: 100%; }
+body.admin table { width: 100%; min-width: 0; table-layout: auto; }
+body.admin th, body.admin td { overflow-wrap: anywhere; }
+
 @media (max-width: 900px) {
+  body.admin { padding-left: 0; }
+  body.admin .wrap { padding: 14px 14px 64px; }
+  body.admin .rail {
+    position: static; width: auto; height: auto;
+    flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: 6px;
+    padding: 8px 12px; overflow-x: auto; overflow-y: hidden;
+    border-right: 0; border-bottom: 1px solid var(--grey-200);
+  }
+  body.admin .rail::before { display: none; }
+  body.admin .rail button { width: auto; white-space: nowrap; padding: 9px 14px; }
   .admin-shell { grid-template-columns: 1fr; }
-  .rail { position: static; grid-auto-flow: column; overflow-x: auto; padding-bottom: 6px; }
-  .rail button { white-space: nowrap; }
+  .rail { position: static; }
 }
 
 /* ---------- misc ---------- */
@@ -228,6 +263,7 @@ dialog.modal::backdrop { background: rgba(1, 24, 53, .38); }
 /* ---------- print: attendant sheet ---------- */
 @media print {
   body { background: #fff; font-size: 12px; }
+  body.admin { padding-left: 0; }
   .site-header, .rail, .no-print, .site-footer, .toast-host { display: none !important; }
   .wrap { padding: 0; max-width: none; }
   .admin-shell { display: block; }
