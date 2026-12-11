@@ -180,7 +180,7 @@ function memberForm(id) {
             const qrEmail = `qr-${hex(8)}@noemail.invalid`;
             const pwd = randomPassword();
             const created = await pb.collection('members').create({
-              email: qrEmail, emailVisibility: false,
+              email: qrEmail, emailVisibility: true,
               password: pwd, passwordConfirm: pwd,
               ...payload,
               status: 'active',
@@ -192,7 +192,10 @@ function memberForm(id) {
             await audit('create', 'members', created.id, { email: qrEmail, auth_method: 'qr_password' });
             toast('已新增無電郵會員，正在顯示 QR code');
             loadMembers();
-            setTimeout(() => showQrModal(created, pwd), 260);
+            // 一律用本機已知的 qrEmail 生成 QR，不依賴 create 回傳值（emailVisibility
+            // 若被遮掉，created.email 會是空字串，QR 內容就會壞掉）
+            const qrMember = { ...created, email: (created && created.email) || qrEmail };
+            setTimeout(() => { showQrModal(qrMember, pwd); }, 260);
             return true;
           }
           const email = modal.querySelector('#f-email').value.trim().toLowerCase();
@@ -256,8 +259,12 @@ function hex(n) {
   return Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-function qrPayload(member, pwd) {
-  return QR_PREFIX + encodeURIComponent(member.email) + '/' + pwd;
+// 注意：PocketBase 對 emailVisibility=false 的記錄會隱藏 email 欄位（連管理員列表也一樣），
+// 所以無電郵會員一律以 emailVisibility=true 建立／補寫，QR 才拿得到 identity。
+function qrPayload(email, pwd) {
+  const e = (email || '').trim();
+  if (!e) throw new Error('此會員記錄取不到帳號電郵，無法生成 QR；請按「生成 QR」重新簽發');
+  return QR_PREFIX + encodeURIComponent(e) + '/' + pwd;
 }
 
 function qrCell(m) {
@@ -268,27 +275,55 @@ function qrCell(m) {
 }
 
 // 用本機 qrcode 庫產生 SVG，不經任何外部服務（避免 token 外洩）
-function qrSvg(text, size) {
-  if (typeof qrcode !== 'function') throw new Error('QR 元件未載入（assets/qrcode.js）');
+let qrLibLoading = null;
+function ensureQrLib() {
+  if (typeof qrcode === 'function') return Promise.resolve();
+  if (!qrLibLoading) {
+    qrLibLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '/assets/qrcode.js?v=20261212b';
+      s.onload = () => (typeof qrcode === 'function'
+        ? resolve()
+        : reject(new Error('QR 元件載入後仍不可用（assets/qrcode.js）')));
+      s.onerror = () => reject(new Error('QR 元件載入失敗（assets/qrcode.js），請重新整理頁面再試'));
+      document.head.appendChild(s);
+    });
+  }
+  return qrLibLoading;
+}
+
+// 固定像素輸出：不使用 scalable，避免部分瀏覽器把 100% 寬的 SVG 算成 0 寬而顯示空白
+function qrSvgNow(text, cellSize) {
   const qr = qrcode(0, 'M');
   qr.addData(text);
   qr.make();
-  return qr.createSvgTag({ cellSize: size || 5, margin: 4, scalable: true });
+  return qr.createSvgTag({ cellSize: cellSize || 6, margin: 4 });
 }
 
-function showQrModal(member, pwd) {
-  const payload = qrPayload(member, pwd);
+async function qrSvg(text, cellSize) {
+  await ensureQrLib();
+  return qrSvgNow(text, cellSize);
+}
+
+async function showQrModal(member, pwd) {
+  let payload;
+  try {
+    payload = qrPayload(member.email, pwd);
+  } catch (e) {
+    toast(e.message, true);
+    return;
+  }
   const body = `
     <div style="text-align:center">
       <div style="font-weight:600;margin-bottom:2px">${esc(member.name)}</div>
       <div class="small muted" style="margin-bottom:10px">${esc(member.member_no || '（未設會員編號）')}</div>
-      <div id="qr-box" style="background:#fff;padding:6px;border-radius:10px;display:inline-block;max-width:260px"></div>
+      <div id="qr-box" style="background:#fff;padding:8px;border-radius:10px;display:inline-block"></div>
       <div class="hint" style="margin-top:12px;text-align:left">
         1. 請對方在 App 登入頁按「掃碼註冊 / 登入」，掃描上面 QR code。<br>
         2. 掃碼成功即完成註冊並自動登入，App 會要求設定自己的新密碼。<br>
         3. 此 QR 只能用一次；對方忘記密碼或 QR 遺失，請按「生成 QR」重新簽發（舊 QR 立即失效）。
       </div>
-      <div class="small muted" style="margin-top:8px">佔位電郵：${esc(member.email)}</div>
+      <div class="small muted" style="margin-top:8px">佔位電郵：${esc(member.email || '（讀取中，請重新整理）')}</div>
     </div>`;
   openModal(modal, {
     title: 'QR code 掃碼註冊',
@@ -297,15 +332,21 @@ function showQrModal(member, pwd) {
     onOk: () => true,
   });
   const box = modal.querySelector('#qr-box');
+  if (!box) { toast('找不到 QR 顯示區（#qr-box），請重新整理頁面', true); return; }
+  box.innerHTML = '<div class="small muted" style="padding:24px 12px">正在生成 QR code…</div>';
   try {
-    box.innerHTML = qrSvg(payload, 5);
+    const svgText = await qrSvg(payload, 6);
+    box.innerHTML = svgText;
     const svg = box.querySelector('svg');
-    if (svg) { svg.style.width = '100%'; svg.style.height = 'auto'; }
-    svg?.addEventListener('click', () => {
-      try { window.print(); } catch {}
-    });
+    if (svg) {
+      svg.style.display = 'block';
+      svg.style.margin = '0 auto';
+      svg.style.height = 'auto';
+      svg.style.maxWidth = '100%';
+    }
   } catch (e) {
-    box.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    box.innerHTML = `<div class="err" style="max-width:240px">${esc(e.message)}</div>`;
+    console.error('[QR]', e);
   }
 }
 
@@ -317,8 +358,11 @@ async function issueQr(id) {
       && !confirm(`「${m.name}」尚未掃碼，確定要重新簽發 QR？舊 QR 會立即失效。`)) return;
   const pwd = randomPassword();
   try {
-    await pb.collection('members').update(id, {
+    // emailVisibility 必須為 true，否則 PocketBase 連管理員列表都會遮掉 email，
+    // QR payload 就沒有 identity 可用（這是「後台顯示不到 QR」的根因）。
+    const upd = await pb.collection('members').update(id, {
       password: pwd, passwordConfirm: pwd,
+      emailVisibility: true,
       auth_method: 'qr_password',
       qr_state: 'pending',
       qr_issued_at: new Date().toISOString(),
@@ -326,7 +370,8 @@ async function issueQr(id) {
       qr_issued_by: (pb.authStore.model?.email || '').slice(0, 120),
     });
     await audit('update', 'members', id, { qr: 'issue' });
-    showQrModal({ ...m, auth_method: 'qr_password', qr_state: 'pending' }, pwd);
+    const merged = { ...m, ...(upd && typeof upd === 'object' ? upd : {}) };
+    await showQrModal(merged, pwd);
     loadMembers();
   } catch (e) { toast(e.message, true); }
 }
