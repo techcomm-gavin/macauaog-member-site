@@ -173,11 +173,12 @@ export function logout() {
   location.href = '/';
 }
 
-/* ---------- Session：單一裝置登入 + 30 日滑動過期 ---------- */
-/* 登入後建立 session（session ID + 到期時間）；有活動（開頁／打卡）即續期 30 日；
+/* ---------- Session：單一裝置登入；到期日由後端 token 決定 ---------- */
+/* 到期天數唔再由前端計：一律取 PocketBase 發出嘅 auth token exp（後台 collection
+   authToken.duration 設定，現時 90 日）。有活動（開頁／打卡）即 authRefresh 換新 token，
+   再把新 token 的 exp 寫回 *_session_expires_at 作記錄。
    第二部裝置登入會寫入新的 session ID，舊裝置下次核對時即被登出。 */
 const SESSION_KEY = 'aog_web_session';
-const SESSION_DAYS = 30;
 const SESSION_CHECK_MS = 60 * 1000;
 let _sessionCheckedAt = 0;
 let _sessionBusy = null;
@@ -207,8 +208,20 @@ function deviceLabel() {
   return `${browser} · ${mobile} · web`;
 }
 
+/* 由後端 token 的 exp 取到期時間（後台 authToken.duration 決定，前端不再寫天數） */
+function tokenExpISO(token) {
+  try {
+    const raw = String(token || '').split('.')[1];
+    if (!raw) return '';
+    const b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+    if (!json || !json.exp) return '';
+    return new Date(json.exp * 1000).toISOString();
+  } catch { return ''; }
+}
+
 function expiresAt() {
-  return new Date(Date.now() + SESSION_DAYS * 86400000).toISOString();
+  return tokenExpISO(pb.authStore.token);
 }
 
 function kickedOut() {
@@ -224,24 +237,30 @@ export async function startSession(record) {
   if (!rec || !rec.id) return;
   const sid = newSessionId();
   try {
-    await pb.collection('members').update(rec.id, {
+    const payload = {
       web_session_id: sid,
       web_session_device: deviceLabel(),
       web_session_started_at: new Date().toISOString(),
-      web_session_expires_at: expiresAt(),
-    });
+    };
+    const exp = expiresAt();
+    if (exp) payload.web_session_expires_at = exp;
+    await pb.collection('members').update(rec.id, payload);
     setSessionId(sid);
   } catch { /* ignore */ }
 }
 
-/* 有活動：到期時間由現在起重新計 30 日，並換一張新 token */
+/* 有活動：先 authRefresh 換新 token（有效期由後台 authToken.duration 決定），
+   再把新 token 的 exp 寫回 *_session_expires_at */
 export async function touchSession(rec) {
   const u = rec || currentUser();
   const sid = sessionId();
   if (!u || !u.id || !sid) return;
   try {
-    await pb.collection('members').update(u.id, { web_session_expires_at: expiresAt() });
     await pb.collection('members').authRefresh();
+  } catch { /* ignore */ }
+  try {
+    const exp = expiresAt();
+    if (exp) await pb.collection('members').update(u.id, { web_session_expires_at: exp });
   } catch { /* ignore */ }
 }
 
@@ -267,11 +286,13 @@ export async function guardSession(force = false) {
       // 舊資料／首次使用：由這部裝置接管
       if (mine) {
         try {
-          await pb.collection('members').update(u.id, {
+          const payload = {
             web_session_id: mine,
             web_session_started_at: new Date().toISOString(),
-            web_session_expires_at: expiresAt(),
-          });
+          };
+          const exp = expiresAt();
+          if (exp) payload.web_session_expires_at = exp;
+          await pb.collection('members').update(u.id, payload);
         } catch { /* ignore */ }
       } else {
         await startSession(rec);

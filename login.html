@@ -193,7 +193,7 @@ stepCode.addEventListener('submit', async (e) => {
   try {
     const auth = await pb.collection('members').authWithOTP(otpId, code);
     const user = auth.record || pb.authStore.record;
-    // 登入成功即建立網頁 session（session ID + 30 日到期）；新 session 會令同平台舊裝置失效。
+    // 登入成功即建立網頁 session（session ID）；到期時間由後台 token 有效期（authToken.duration）決定，前端不計天數。新 session 會令同平台舊裝置失效。
     try { await startSession(user); } catch { /* 不阻塞登入 */ }
     const target = nextParam || (user?.is_admin ? '/admin.html' : '/member.html');
     location.replace(target);
