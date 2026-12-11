@@ -616,7 +616,7 @@ function sheetTableHtml(rows, withSession) {
   return `
     <div class="table-wrap">
       <table>
-        <thead><tr>${withSession ? '<th style="width:96px">場次 Session</th>' : ''}<th style="width:44px">#</th><th>姓名 Name</th><th>電郵 Email</th><th>出席時間 Checked in</th><th>方式 Method</th><th>設備 Device</th><th>核實 Verified</th></tr></thead>
+        <thead><tr>${withSession ? '<th style="width:96px">場次 Session</th>' : ''}<th style="width:44px">#</th><th>姓名 Name</th><th>電郵 Email</th><th>出席時間 Checked in</th><th>方式 Method</th><th>設備 Device</th><th>核實 Verified</th><th class="no-print" style="width:88px">操作 Actions</th></tr></thead>
         <tbody>
           ${rows.length ? rows.map((c, i) => `
             <tr>
@@ -628,7 +628,8 @@ function sheetTableHtml(rows, withSession) {
               <td class="small">${esc(c.method || '—')}</td>
               <td class="small">${esc(c.expand?.device?.label || '—')}</td>
               <td class="small">${c.verified ? '✔' : '—'}<button class="btn small no-print" type="button" data-verify="${esc(c.id)}" style="margin-left:6px">${c.verified ? '取消核實' : '核實'}</button></td>
-            </tr>`).join('') : `<tr><td colspan="${withSession ? 8 : 7}" class="muted">${esc(t('common.empty'))}</td></tr>`}
+              <td class="small no-print"><button class="btn small danger" type="button" data-del-checkin="${esc(c.id)}">刪除</button></td>
+            </tr>`).join('') : `<tr><td colspan="${withSession ? 9 : 8}" class="muted">${esc(t('common.empty'))}</td></tr>`}
         </tbody>
       </table>
     </div>`;
@@ -803,7 +804,34 @@ async function toggleCheckinVerified(id) {
   } catch (e) { toast(e.message, true); }
 }
 
+/* 單筆刪除打卡記錄（僅管理員；刪除前二次確認，並寫入 audit log） */
+async function deleteCheckin(id) {
+  const rec = sheetCache.find((c) => c.id === id);
+  const who = rec?.expand?.member?.name || rec?.expand?.member?.email || '（未知會員）';
+  const when = rec?.checkin_at ? fmtDate(rec.checkin_at) : '';
+  const detail = [who, when, rec?.method ? `方式 ${rec.method}` : ''].filter(Boolean).join('　');
+  if (!window.confirm(`確定刪除此筆打卡記錄？\n\n${detail}\n\n刪除後無法復原，該筆記錄會從出席表與出席人數中移除。`)) return;
+  const btn = document.querySelector(`[data-del-checkin="${id}"]`);
+  if (btn) btn.disabled = true;
+  try {
+    await pb.collection('checkins').delete(id);
+    await audit('delete_checkin', 'checkins', id, {
+      member: rec?.member || '', member_name: rec?.expand?.member?.name || '',
+      event: rec?.event || '', checkin_at: rec?.checkin_at || '', method: rec?.method || '', verified: !!rec?.verified,
+    });
+    sheetCache = sheetCache.filter((c) => c.id !== id);
+    toast('已刪除打卡記錄');
+    await fillSessions();
+    await loadSheet();
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    toast(e.message, true);
+  }
+}
+
 function onSheetClick(ev) {
+  const del = ev.target.closest('[data-del-checkin]');
+  if (del) { deleteCheckin(del.getAttribute('data-del-checkin')); return; }
   const el = ev.target.closest('[data-verify]');
   if (el) toggleCheckinVerified(el.getAttribute('data-verify'));
 }
