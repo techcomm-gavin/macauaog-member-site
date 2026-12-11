@@ -72,21 +72,21 @@
         <div class="panel-head no-print">
           <div>
             <h1>設備管理 · 手機登記</h1>
-            <p class="muted small" style="margin:0">登記手機時必須先選設備類型（BLE / NFC），再填識別碼並映射到活動。</p>
+            <p class="muted small" style="margin:0">登記手機時必須先選設備類型（BLE / NFC），再填識別碼；一台設備可同時映射到多個活動（多對多）。</p>
           </div>
           <div class="filters">
             <select id="device-filter">
               <option value="">全部類型</option>
               <option value="ble">BLE</option>
               <option value="nfc">NFC</option>
-              <option value="__unmapped">未映射活動</option>
+              <option value="__unmapped">未映射任何活動</option>
             </select>
             <button class="btn small" type="button" id="device-new">登記設備</button>
           </div>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>標籤</th><th>類型</th><th>識別碼</th><th>綁定活動</th><th>登記會員</th><th>平台</th><th>最後回報</th><th></th></tr></thead>
+            <thead><tr><th>標籤</th><th>類型</th><th>識別碼</th><th>綁定活動（可多個）</th><th>登記會員</th><th>平台</th><th>最後回報</th><th></th></tr></thead>
             <tbody id="device-rows"><tr><td colspan="8" class="muted">載入中…</td></tr></tbody>
           </table>
         </div>
@@ -136,6 +136,6 @@
 
 <dialog class="modal" id="modal"></dialog>
 
-<script type="module" src="/assets/admin-20261211c.js"></script>
+<script type="module" src="/assets/admin-20261211d.js"></script>
 </body>
 </html>
