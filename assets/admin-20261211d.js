@@ -208,7 +208,10 @@ async function loadEvents() {
     state.devices = devices;
     const now = Date.now();
     tb.innerHTML = events.length ? events.map((ev) => {
-      const mapped = devices.filter((d) => d.event === ev.id);
+      // many-to-many: 三邊任一命中即視為已綁定（devices.event / devices.events / events.devices）
+      const mapped = devices.filter((d) => d.event === ev.id
+        || (Array.isArray(d.events) && d.events.includes(ev.id))
+        || (Array.isArray(ev.devices) && ev.devices.includes(d.id)));
       const spec = seriesSpec(ev);
       const next = seriesNext(ev, now);
       const live = seriesWindow(ev, now);
