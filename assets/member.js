@@ -3,7 +3,7 @@ import {
   pb, t, initLangSwitch, initHeader, requireAuth, esc, fmtDate,
   seriesSpec, seriesNext, weekdayLabel, hoursText, moDateKey, fmtHM, fmtDateKey,
   seriesOccurrenceOnDateKey,
-} from './app-20261209a.js';
+} from './app-20261211b.js';
 
 const me = requireAuth('member');
 initLangSwitch();

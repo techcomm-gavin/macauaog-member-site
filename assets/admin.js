@@ -4,7 +4,7 @@ import {
   esc, fmtDate, toLocalInput, toast, openModal, audit,
   seriesSpec, seriesNext, seriesWindow, weekdayLabel, hoursText, fmtHM, moDateKey,
   WEEKDAY_ABBR, WEEKDAY_FULL, seriesOccurrenceOnDateKey, fmtDateKey,
-} from './app-20261209a.js';
+} from './app-20261211b.js';
 
 const me = requireAuth('admin');
 initLangSwitch();
@@ -35,16 +35,55 @@ function showTab(name) {
 railBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
 /* ---------------- members ---------------- */
+// 會員狀態顯示：停權 > 待驗證 > 正常
+// 待驗證 = status 仍為 pending，或電郵尚未驗證（verified=false）
+function statusChip(m) {
+  if (m.status === 'suspended') return '<span class="chip off">停權 Suspended</span>';
+  if (m.status === 'pending' || !m.verified) return '<span class="chip">待驗證 Pending</span>';
+  return '<span class="chip open">正常 Active</span>';
+}
+
+// 驗證完成（verified=true）後把 status 由 pending 收斂為 active
+async function promoteVerified(members) {
+  const todo = members.filter((m) => m.status === 'pending' && m.verified);
+  for (const m of todo) {
+    try { await pb.collection('members').update(m.id, { status: 'active' }); } catch {}
+  }
+  return todo.length;
+}
+
+// 新增會員後寄出「歡迎 + 驗證」電郵。
+// PocketBase 對已驗證或不存在的電郵一律回 204（防枚舉），因此這裡只判斷 HTTP 是否成功；
+// 對方點信件連結 → /verify.html?token=… 完成驗證，或首次 OTP 登入成功同樣視為完成驗證。
+async function sendVerificationMail(email) {
+  try {
+    const res = await fetch('/api/collections/members/request-verification', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function loadMembers() {
   const kw = (document.querySelector('#member-search').value || '').trim();
-  const filter = kw ? `name ~ "${kw.replace(/"/g, '')}" || email ~ "${kw.replace(/"/g, '')}"` : '';
+  const filter = kw ? `name ~ "${kw.replace(/"/g, '')}" || email ~ "${kw.replace(/"/g, '')}" || member_no ~ "${kw.replace(/"/g, '')}"` : '';
   const tb = document.querySelector('#member-rows');
-  tb.innerHTML = `<tr><td colspan="6" class="muted">${esc(t('common.loading'))}</td></tr>`;
+  tb.innerHTML = `<tr><td colspan="7" class="muted">${esc(t('common.loading'))}</td></tr>`;
   try {
     const res = await pb.collection('members').getList(1, 200, { sort: 'name', filter });
+    // 已完成電郵驗證但仍標記 pending 的會員 → 收斂為 active 後重讀一次
+    if (await promoteVerified(res.items)) {
+      const again = await pb.collection('members').getList(1, 200, { sort: 'name', filter });
+      res.items = again.items;
+    }
     state.members = res.items;
     tb.innerHTML = res.items.length ? res.items.map((m) => `
       <tr>
+        <td class="mono">${esc(m.member_no || '—')}</td>
         <td>${esc(m.name)}</td>
         <td class="mono">${esc(m.email)}</td>
         <td>
@@ -52,17 +91,17 @@ async function loadMembers() {
           ${m.can_manage_device ? '<span class="chip">可管設備</span>' : ''}
           ${!m.is_admin && !m.can_manage_device ? '<span class="chip off">會員</span>' : ''}
         </td>
-        <td>${m.status === 'suspended' ? '<span class="chip off">停權</span>' : '<span class="chip open">正常</span>'}</td>
+        <td>${statusChip(m)}</td>
         <td class="small muted">${esc(fmtDate(m.created, false))}</td>
         <td><div class="row-actions">
           <button class="btn secondary small" data-edit="${m.id}">編輯</button>
           ${m.id === me.id ? '' : `<button class="btn secondary small" data-del="${m.id}">刪除</button>`}
         </div></td>
-      </tr>`).join('') : `<tr><td colspan="6" class="muted">${esc(t('common.empty'))}</td></tr>`;
+      </tr>`).join('') : `<tr><td colspan="7" class="muted">${esc(t('common.empty'))}</td></tr>`;
     tb.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => memberForm(b.dataset.edit)));
     tb.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => deleteMember(b.dataset.del)));
   } catch (e) {
-    tb.innerHTML = `<tr><td colspan="6" class="err">${esc(e.message)}</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`;
   }
 }
 document.querySelector('#member-search').addEventListener('input', debounce(loadMembers, 320));
@@ -71,16 +110,19 @@ document.querySelector('#member-new').addEventListener('click', () => memberForm
 function memberForm(id) {
   const m = id ? state.members.find((x) => x.id === id) : null;
   const html = `
+    <div class="field"><label>會員編號 <span class="en">Member no.</span></label><input id="f-mno" type="text" value="${esc(m?.member_no || '')}" placeholder="例：A-0123"></div>
     <div class="field"><label>姓名 <span class="en">Name</span></label><input id="f-name" type="text" value="${esc(m?.name || '')}"></div>
     <div class="field"><label>電郵 <span class="en">Email</span></label>
       <input id="f-email" type="email" value="${esc(m?.email || '')}" ${m ? 'disabled' : ''}>
-      ${m ? '<span class="hint">電郵不可更改；如需更換請新開帳號。</span>' : '<span class="hint">登入時會寄出 OTP 到這個電郵。</span>'}
+      ${m ? '<span class="hint">電郵不可更改；如需更換請新開帳號。</span>' : '<span class="hint">新增後會寄出「歡迎 + 驗證」電郵到這個電郵。</span>'}
     </div>
     <div class="field"><label>狀態 <span class="en">Status</span></label>
       <select id="f-status">
-        <option value="active" ${m?.status !== 'suspended' ? 'selected' : ''}>正常 Active</option>
+        <option value="pending" ${m?.status === 'pending' || !m ? 'selected' : ''}>待驗證 Pending</option>
+        <option value="active" ${m?.status === 'active' ? 'selected' : ''}>正常 Active</option>
         <option value="suspended" ${m?.status === 'suspended' ? 'selected' : ''}>停權 Suspended</option>
       </select>
+      <span class="hint">新增預設「待驗證」：對方點電郵驗證連結，或首次以 OTP 登入成功，即自動轉為「正常」。</span>
     </div>
     <label class="row" style="gap:10px"><input type="checkbox" id="f-admin" style="width:auto;min-height:auto" ${m?.is_admin ? 'checked' : ''}>
       <span>管理員（可管理整個系統）<span class="en">Admin — full system access</span></span></label>
@@ -93,6 +135,7 @@ function memberForm(id) {
     bodyHtml: html,
     onOk: async () => {
       const payload = {
+        member_no: modal.querySelector('#f-mno').value.trim(),
         name: modal.querySelector('#f-name').value.trim(),
         status: modal.querySelector('#f-status').value,
         is_admin: modal.querySelector('#f-admin').checked,
@@ -120,7 +163,11 @@ function memberForm(id) {
             ...payload,
           });
           await audit('create', 'members', created.id, { email });
-          toast('已新增會員，請通知對方以電郵 OTP 登入');
+          // 新增後寄出歡迎 + 驗證電郵；狀態維持 pending，等對方完成驗證或首次 OTP 登入
+          const mailed = await sendVerificationMail(email);
+          toast(mailed
+            ? '已新增會員（待驗證），歡迎及驗證電郵已寄出'
+            : '已新增會員（待驗證），但驗證電郵未寄出，請對方直接以電郵 OTP 登入');
         }
         loadMembers();
         return true;
@@ -486,11 +533,34 @@ async function initSheet() {
         .map((ev) => `<option value="${ev.id}">${esc(ev.title)} · 每週 ${esc(weekdayLabel(ev))} ${esc(seriesSpec(ev).startTime || '')}</option>`)
         .join('');
       sel.addEventListener('change', () => { fillSessions().then(loadSheet); });
-      dateSel.addEventListener('change', loadSheet);
+      dateSel.addEventListener('change', () => {
+        const from = document.querySelector('#sheet-from');
+        const to = document.querySelector('#sheet-to');
+        if (from) from.value = '';
+        if (to) to.value = '';
+        loadSheet();
+      });
+      ['#sheet-from', '#sheet-to'].forEach((q) => {
+        const el = document.querySelector(q);
+        if (el) el.addEventListener('change', () => {
+          if (document.querySelector('#sheet-from').value || document.querySelector('#sheet-to').value) dateSel.value = '';
+          loadSheet();
+        });
+      });
+      const clearBtn = document.querySelector('#sheet-range-clear');
+      if (clearBtn) clearBtn.addEventListener('click', () => {
+        document.querySelector('#sheet-from').value = '';
+        document.querySelector('#sheet-to').value = '';
+        loadSheet();
+      });
       document.querySelector('#sheet-verified-only').addEventListener('change', loadSheet);
       document.querySelector('#sheet-verify-all').addEventListener('click', verifyAllDeviceCheckins);
       document.querySelector('#sheet-host').addEventListener('click', onSheetClick);
       document.querySelector('#sheet-print').addEventListener('click', () => window.print());
+      const pdfBtn = document.querySelector('#sheet-pdf');
+      if (pdfBtn) pdfBtn.addEventListener('click', () => window.print());
+      const xlsBtn = document.querySelector('#sheet-excel');
+      if (xlsBtn) xlsBtn.addEventListener('click', exportSheetExcel);
       sheetReady = true;
     } catch (e) { toast(e.message, true); }
   }
@@ -527,11 +597,50 @@ async function fillSessions() {
   if (preferred) dateSel.value = preferred;
 }
 
+let sheetExport = null;   // 最近一次渲染的資料快照，供 Excel 匯出使用
+
+function sheetRange() {
+  const from = ((document.querySelector('#sheet-from') || {}).value || '').slice(0, 10);
+  const to = ((document.querySelector('#sheet-to') || {}).value || '').slice(0, 10);
+  return { from, to, active: !!(from || to) };
+}
+
+function inSheetRange(key, from, to) {
+  if (!key) return false;
+  if (from && key < from) return false;
+  if (to && key > to) return false;
+  return true;
+}
+
+function sheetTableHtml(rows, withSession) {
+  return `
+    <div class="table-wrap">
+      <table>
+        <thead><tr>${withSession ? '<th style="width:96px">場次 Session</th>' : ''}<th style="width:44px">#</th><th>姓名 Name</th><th>電郵 Email</th><th>出席時間 Checked in</th><th>方式 Method</th><th>設備 Device</th><th>核實 Verified</th></tr></thead>
+        <tbody>
+          ${rows.length ? rows.map((c, i) => `
+            <tr>
+              ${withSession ? `<td class="small num">${esc(c.__session || '—')}</td>` : ''}
+              <td class="num">${i + 1}</td>
+              <td>${esc(c.expand?.member?.name || '—')}</td>
+              <td class="mono">${esc(c.expand?.member?.email || '—')}</td>
+              <td class="num small">${esc(fmtDate(c.checkin_at))}</td>
+              <td class="small">${esc(c.method || '—')}</td>
+              <td class="small">${esc(c.expand?.device?.label || '—')}</td>
+              <td class="small">${c.verified ? '✔' : '—'}<button class="btn small no-print" type="button" data-verify="${esc(c.id)}" style="margin-left:6px">${c.verified ? '取消核實' : '核實'}</button></td>
+            </tr>`).join('') : `<tr><td colspan="${withSession ? 8 : 7}" class="muted">${esc(t('common.empty'))}</td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+
 async function loadSheet() {
   const host = document.querySelector('#sheet-host');
   const evId = document.querySelector('#sheet-event').value;
-  const dateKey = document.querySelector('#sheet-date').value;
+  const dateSel = document.querySelector('#sheet-date');
+  const dateKey = dateSel ? dateSel.value : '';
   const verifiedOnly = document.querySelector('#sheet-verified-only').checked;
+  const { from, to, active: rangeMode } = sheetRange();
   const ev = state.events.find((x) => x.id === evId);
   if (!ev) { host.innerHTML = '<p class="muted">選擇活動以產生出席表。</p>'; return; }
   host.innerHTML = `<p class="muted">${esc(t('common.loading'))}</p>`;
@@ -542,14 +651,46 @@ async function loadSheet() {
       });
     }
     let rows = sheetCache;
-    if (dateKey) rows = rows.filter((c) => sessionKeyOf(c) === dateKey);
+    if (rangeMode) rows = rows.filter((c) => inSheetRange(sessionKeyOf(c), from, to));
+    else if (dateKey) rows = rows.filter((c) => sessionKeyOf(c) === dateKey);
     if (verifiedOnly) rows = rows.filter((c) => c.verified);
-    const occ = dateKey ? seriesOccurrenceOnDateKey(ev, dateKey) : null;
+    rows = rows.slice().sort((a, b) => String(a.checkin_at || '').localeCompare(String(b.checkin_at || '')));
+
+    /* 依場次分組（新到舊），範圍模式逐場次分段輸出 */
+    const groups = [];
+    const map = new Map();
+    rows.forEach((c) => {
+      const k = sessionKeyOf(c) || '—';
+      if (!map.has(k)) { const g = { key: k, rows: [] }; map.set(k, g); groups.push(g); }
+      map.get(k).rows.push(c);
+    });
+    groups.sort((a, b) => String(b.key).localeCompare(String(a.key)));
+
     const spec = seriesSpec(ev);
-    const now = fmtDate(new Date().toISOString());
-    const when = occ
-      ? `${fmtDateKey(dateKey)}　${fmtHM(occ.start)} – ${fmtHM(occ.end)}（打卡 ${fmtHM(occ.open)} 起）`
-      : `${esc(fmtDateKey(dateKey) || '—')}　每週 ${weekdayLabel(ev)} ${esc(spec.startTime || '')}（時長 ${hoursText(spec.durationMinutes)}）`;
+    const printedAt = fmtDate(new Date().toISOString());
+    const rangeText = rangeMode
+      ? `${from ? fmtDateKey(from) : '最早'} – ${to ? fmtDateKey(to) : '至今'}`
+      : (dateKey ? fmtDateKey(dateKey) : '全部');
+    const key = rangeMode ? '' : dateKey;
+    const occ = key ? seriesOccurrenceOnDateKey(ev, key) : null;
+    const when = rangeMode
+      ? rangeText
+      : (occ
+        ? `${fmtDateKey(dateKey)}　${fmtHM(occ.start)} – ${fmtHM(occ.end)}（打卡 ${fmtHM(occ.open)} 起）`
+        : `${fmtDateKey(dateKey) || '—'}　每週 ${weekdayLabel(ev)} ${spec.startTime || ''}（時長 ${hoursText(spec.durationMinutes)}）`);
+
+    const blocks = groups.map((g) => {
+      const gOcc = g.key !== '—' ? seriesOccurrenceOnDateKey(ev, g.key) : null;
+      const label = g.key === '—' ? '未標記場次'
+        : `${fmtDateKey(g.key)}${gOcc ? `　${fmtHM(gOcc.start)} – ${fmtHM(gOcc.end)}` : ''}（${g.rows.length} 人）`;
+      g.rows.forEach((c) => { c.__session = g.key === '—' ? '' : fmtDateKey(g.key); });
+      return `
+        <section class="sheet-block" style="margin-bottom:18px">
+          <h3 style="margin:0 0 6px">${esc(label)}</h3>
+          ${sheetTableHtml(g.rows, false)}
+        </section>`;
+    }).join('');
+
     host.innerHTML = `
       <div class="print-head">
         <h2 style="margin-bottom:4px">澳門神召會 · 聚會出席表</h2>
@@ -559,43 +700,78 @@ async function loadSheet() {
         <div>
           <h3 style="margin-bottom:2px">${esc(ev.title)}</h3>
           <div class="small muted">聚會地點 Location：${esc(ev.location_name || '—')}</div>
-          <div class="small muted">場次 Session：${esc(when)}</div>
+          <div class="small muted">${rangeMode ? '日期範圍 Range' : '場次 Session'}：${esc(when)}</div>
+          ${rangeMode ? `<div class="small muted">場次數 Sessions：<strong class="num">${groups.length}</strong></div>` : ''}
         </div>
         <div class="small muted" style="text-align:right">
           出席人數 Attendance：<strong class="num">${rows.length}</strong><br>
-          列印時間 Printed：${esc(now)}
+          列印時間 Printed：${esc(printedAt)}
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th style="width:44px">#</th><th>姓名 Name</th><th>電郵 Email</th><th>出席時間 Checked in</th><th>方式 Method</th><th>設備 Device</th><th>核實 Verified</th></tr></thead>
-          <tbody>
-            ${rows.length ? rows.map((c, i) => `
-              <tr>
-                <td class="num">${i + 1}</td>
-                <td>${esc(c.expand?.member?.name || '—')}</td>
-                <td class="mono">${esc(c.expand?.member?.email || '—')}</td>
-                <td class="num small">${esc(fmtDate(c.checkin_at))}</td>
-                <td class="small">${esc(c.method || '—')}</td>
-                <td class="small">${esc(c.expand?.device?.label || '—')}</td>
-                <td class="small">${c.verified ? '✔' : '—'}<button class="btn small no-print" type="button" data-verify="${esc(c.id)}" style="margin-left:6px">${c.verified ? '取消核實' : '核實'}</button></td>
-              </tr>`).join('') : `<tr><td colspan="7" class="muted">${esc(t('common.empty'))}</td></tr>`}
-          </tbody>
-        </table>
-      </div>
-      <p class="small muted no-print" style="margin-top:12px">提示：按「列印 / 另存 PDF」，在列印對話框把目的地改為「另存為 PDF」即可得到 PDF 檔。</p>`;
+      ${rows.length ? blocks : `<p class="muted">${esc(t('common.empty'))}</p>`}
+      <p class="small muted no-print" style="margin-top:12px">提示：「列印 / PDF」在列印對話框把目的地改為「另存為 PDF」即可得到 PDF 檔；「匯出 Excel」會下載 .xls，可直接用 Excel 開啟。</p>`;
+
+    sheetExport = {
+      eventTitle: ev.title, rangeMode, from, to, dateKey,
+      rangeText: rangeText,
+      groups: groups.map((g) => ({ key: g.key, rows: g.rows })),
+      total: rows.length,
+    };
   } catch (e) {
+    sheetExport = null;
     host.innerHTML = `<p class="err">${esc(e.message)}</p>`;
   }
+}
+
+/* Excel 匯出：以 HTML 表格產生 .xls（Excel / WPS / Numbers 均可開啟） */
+function exportSheetExcel() {
+  if (!sheetExport || !sheetExport.groups.length) { toast('沒有可匯出的出席資料', true); return; }
+  const head = ['場次 Session', '#', '姓名 Name', '電郵 Email', '出席時間 Checked in', '方式 Method', '設備 Device', '核實 Verified'];
+  const body = [];
+  sheetExport.groups.slice().sort((a, b) => String(a.key).localeCompare(String(b.key))).forEach((g) => {
+    g.rows.forEach((c, i) => {
+      body.push([
+        g.key === '—' ? '' : fmtDateKey(g.key),
+        i + 1,
+        c.expand?.member?.name || '',
+        c.expand?.member?.email || '',
+        fmtDate(c.checkin_at),
+        c.method || '',
+        c.expand?.device?.label || '',
+        c.verified ? '是' : '否',
+      ]);
+    });
+  });
+  const title = `${sheetExport.eventTitle}　${sheetExport.rangeText}　出席 ${sheetExport.total} 人`;
+  const th = head.map((h) => `<th>${esc(h)}</th>`).join('');
+  const trs = body.map((r) => `<tr>${r.map((v) => `<td>${esc(String(v))}</td>`).join('')}</tr>`).join('');
+  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">`
+    + `<style>table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 6px;font-size:11pt;mso-number-format:"\\@"}th{background:#eee;font-weight:bold}</style>`
+    + `</head><body><table><caption style="text-align:left;font-weight:bold;font-size:12pt">${esc(title)}</caption>`
+    + `<thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table></body></html>`;
+  const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60);
+  const name = `attendant_${safe(sheetExport.eventTitle)}_${safe(sheetExport.from || 'start')}_${safe(sheetExport.to || 'today')}.xls`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  toast(`已匯出 ${body.length} 筆出席記錄`);
 }
 
 /* 一鍵核實：把當前場次內 BLE / NFC 打卡標記為已核實（manual 打卡一律不動） */
 async function verifyAllDeviceCheckins() {
   const evId = document.querySelector('#sheet-event').value;
   const dateKey = document.querySelector('#sheet-date').value;
+  const { from, to, active: rangeMode } = sheetRange();
   if (!evId) { toast('請先選擇活動', true); return; }
-  const targets = sheetCache.filter((c) => (!dateKey || sessionKeyOf(c) === dateKey)
-    && !c.verified && (c.method === 'ble' || c.method === 'nfc'));
+  const targets = sheetCache.filter((c) => {
+    const k = sessionKeyOf(c);
+    const inSel = rangeMode ? inSheetRange(k, from, to) : (!dateKey || k === dateKey);
+    return inSel && !c.verified && (c.method === 'ble' || c.method === 'nfc');
+  });
   if (!targets.length) { toast('沒有需要核實的 BLE / NFC 打卡'); return; }
   if (!window.confirm(`確定把 ${targets.length} 筆 BLE / NFC 打卡標記為已核實？`)) return;
   const btn = document.querySelector('#sheet-verify-all');

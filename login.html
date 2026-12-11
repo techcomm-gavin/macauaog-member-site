@@ -67,13 +67,17 @@
 </main>
 
 <script type="module">
-import { pb, t, initLangSwitch, initHeader, currentUser, esc } from '/assets/app-20261209a.js';
+import { pb, t, initLangSwitch, initHeader, currentUser, esc, startSession } from '/assets/app-20261211b.js';
 
 initLangSwitch();
 initHeader();
 
 const qs = new URLSearchParams(location.search);
 const nextParam = qs.get('next') || '';
+// 同一個網頁帳號只允許一部裝置；被其他電腦／瀏覽器登入取代時，講清楚原因。
+if (qs.get('kicked') === '1') {
+  setTimeout(() => setStatus('你的帳戶已在另一部電腦／瀏覽器登入（網頁只允許一部裝置），此裝置已自動登出，請重新登入。 / Signed in on another device', true), 0);
+}
 const stepEmail = document.querySelector('#step-email');
 const stepCode = document.querySelector('#step-code');
 const emailInput = document.querySelector('#email');
@@ -189,6 +193,8 @@ stepCode.addEventListener('submit', async (e) => {
   try {
     const auth = await pb.collection('members').authWithOTP(otpId, code);
     const user = auth.record || pb.authStore.record;
+    // 登入成功即建立網頁 session（session ID + 30 日到期）；新 session 會令同平台舊裝置失效。
+    try { await startSession(user); } catch { /* 不阻塞登入 */ }
     const target = nextParam || (user?.is_admin ? '/admin.html' : '/member.html');
     location.replace(target);
   } catch (err) {

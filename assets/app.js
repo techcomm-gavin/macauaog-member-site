@@ -169,7 +169,126 @@ export function requireAuth(scope = 'member') {
 }
 export function logout() {
   pb.authStore.clear();
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
   location.href = '/';
+}
+
+/* ---------- Session：單一裝置登入 + 30 日滑動過期 ---------- */
+/* 登入後建立 session（session ID + 到期時間）；有活動（開頁／打卡）即續期 30 日；
+   第二部裝置登入會寫入新的 session ID，舊裝置下次核對時即被登出。 */
+const SESSION_KEY = 'aog_web_session';
+const SESSION_DAYS = 30;
+const SESSION_CHECK_MS = 60 * 1000;
+let _sessionCheckedAt = 0;
+let _sessionBusy = null;
+
+export function sessionId() {
+  try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; }
+}
+
+function setSessionId(v) {
+  try {
+    if (v) localStorage.setItem(SESSION_KEY, v); else localStorage.removeItem(SESSION_KEY);
+  } catch { /* ignore */ }
+}
+
+function newSessionId() {
+  const buf = new Uint8Array(16);
+  (globalThis.crypto || {}).getRandomValues?.(buf);
+  const hex = [...buf].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${Date.now().toString(16)}-${hex.slice(0, 8)}-${hex.slice(8, 16)}`;
+}
+
+function deviceLabel() {
+  const ua = navigator.userAgent || '';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome'
+    : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : 'Browser';
+  const mobile = /Mobile|Android|iPhone|iPad/.test(ua) ? 'Mobile' : 'Desktop';
+  return `${browser} · ${mobile} · web`;
+}
+
+function expiresAt() {
+  return new Date(Date.now() + SESSION_DAYS * 86400000).toISOString();
+}
+
+function kickedOut() {
+  setSessionId('');
+  try { localStorage.setItem('aog_kicked', '1'); } catch { /* ignore */ }
+  pb.authStore.clear();
+  location.replace('/login.html?kicked=1');
+}
+
+/* 登入成功後建立新 session；失敗不阻塞登入 */
+export async function startSession(record) {
+  const rec = record || currentUser();
+  if (!rec || !rec.id) return;
+  const sid = newSessionId();
+  try {
+    await pb.collection('members').update(rec.id, {
+      web_session_id: sid,
+      web_session_device: deviceLabel(),
+      web_session_started_at: new Date().toISOString(),
+      web_session_expires_at: expiresAt(),
+    });
+    setSessionId(sid);
+  } catch { /* ignore */ }
+}
+
+/* 有活動：到期時間由現在起重新計 30 日，並換一張新 token */
+export async function touchSession(rec) {
+  const u = rec || currentUser();
+  const sid = sessionId();
+  if (!u || !u.id || !sid) return;
+  try {
+    await pb.collection('members').update(u.id, { web_session_expires_at: expiresAt() });
+    await pb.collection('members').authRefresh();
+  } catch { /* ignore */ }
+}
+
+/* 核對本機 session 是否仍生效；被其他裝置登入則立即登出本機。
+   節流：同一分鐘內只核對一次（force 可強制）。 */
+export async function guardSession(force = false) {
+  const u = currentUser();
+  if (!u || !u.id) return false;
+  if (_sessionBusy) return _sessionBusy;
+  if (!force && Date.now() - _sessionCheckedAt < SESSION_CHECK_MS) return true;
+  _sessionCheckedAt = Date.now();
+  _sessionBusy = (async () => {
+    let rec;
+    try {
+      rec = await pb.collection('members').getOne(u.id, { requestKey: null });
+    } catch (e) {
+      if (e && (e.status === 401 || e.status === 403)) { kickedOut(); return false; }
+      return true;
+    }
+    const server = String(rec.web_session_id || '').trim();
+    const mine = sessionId();
+    if (!server) {
+      // 舊資料／首次使用：由這部裝置接管
+      if (mine) {
+        try {
+          await pb.collection('members').update(u.id, {
+            web_session_id: mine,
+            web_session_started_at: new Date().toISOString(),
+            web_session_expires_at: expiresAt(),
+          });
+        } catch { /* ignore */ }
+      } else {
+        await startSession(rec);
+      }
+      return true;
+    }
+    if (server !== mine) { kickedOut(); return false; }
+    await touchSession(rec);
+    return true;
+  })().finally(() => { _sessionBusy = null; });
+  return _sessionBusy;
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') guardSession(false);
+  });
 }
 
 /* audit trail — admins only (server allows is_admin create) */
@@ -186,6 +305,8 @@ export async function audit(action, collection, targetId, detail) {
 
 /* header wiring shared by all pages */
 export function initHeader() {
+  // 每次進頁先核對 session：若已被其他裝置登入，會被即時登出（非阻塞）。
+  guardSession(false);
   const u = currentUser();
   // 已登入時，任何「登入」CTA（主視覺按鈕、頁腳連結）一律改指向會員專區，
   // 避免會員登入後仍被邀請再登入一次。
