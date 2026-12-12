@@ -13,6 +13,7 @@
     <a class="brand" href="/"><span class="brand-mark">AOG</span><span data-i18n="brand.name">澳門神召會</span></a>
     <nav class="nav">
       <a href="/" data-i18n="nav.home">首頁</a>
+      <a href="/portal/register.html">註冊</a>
       <a href="/privacy.html" data-i18n="nav.privacy">私隱</a>
       <button class="lang-switch" type="button">EN</button>
     </nav>
@@ -36,7 +37,7 @@
         <span><span data-i18n="login.asAdmin">以管理人員身份登入</span><span class="en" data-i18n="login.asAdmin.hint">此選項只表示意圖，權限一律由後台角色決定。</span></span>
       </label>
       <button class="btn block" type="submit" data-i18n="login.send">發送驗證碼</button>
-      <p class="small muted" style="margin:0">未有帳號請聯絡教會辦公室。<span class="en">No account yet? Please contact the church office.</span></p>
+      <p class="small muted" style="margin:0">未有帳號？<a href="/portal/register.html"><strong>立即註冊</strong></a><span class="en"> No account yet? <a href="/portal/register.html"><strong>Register now</strong></a>.</span></p>
     </form>
 
     <!-- step 2: code -->
@@ -67,7 +68,7 @@
 </main>
 
 <script type="module">
-import { pb, t, initLangSwitch, initHeader, currentUser, esc, startSession } from '/assets/app-20261212a.js';
+import { pb, t, initLangSwitch, initHeader, currentUser, esc, startSession } from '/assets/app-20261212b.js';
 
 initLangSwitch();
 initHeader();

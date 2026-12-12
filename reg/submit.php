@@ -36,7 +36,8 @@ try {
     $ip    = client_ip();
 
     // 同一 IP 短時間內的限制
-    $rf = urlencode('ip="' . $ip . '" && created >= "' . gmdate('Y-m-d H:i:s', time() - RATE_WINDOW) . 'Z"');
+    // created 系統欄位在本版 PB 不支援 filter，改用 exp（= 提交時間 + TOKEN_TTL）反推提交時刻
+    $rf = urlencode('ip="' . $ip . '" && exp >= "' . gmdate('Y-m-d H:i:s', time() + TOKEN_TTL - RATE_WINDOW) . '.000Z"');
     $rl = pb_http('GET', '/api/collections/registrations/records?perPage=1&filter=' . $rf, null, $admin);
     if (($rl['code'] ?? 0) === 200 && (int) ($rl['data']['totalItems'] ?? 0) >= RATE_MAX) {
         json_out(429, ['ok' => false, 'error' => 'rate_limited', 'message' => '提交次數過多，請稍後再試']);
