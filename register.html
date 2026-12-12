@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>會員註冊 | Member registration — 澳門神召會</title>
+<link rel="stylesheet" href="/assets/style.css?v=20261210a">
+<link rel="icon" href="/assets/favicon.svg?v=20261209a" type="image/svg+xml">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/"><span class="brand-mark">AOG</span><span>澳門神召會</span></a>
+    <nav class="nav">
+      <a href="/">首頁</a>
+      <a href="/login.html">登入</a>
+      <a href="/privacy.html">私隱</a>
+    </nav>
+  </div>
+</header>
+
+<main class="login-wrap">
+  <div class="login-card card">
+    <h2>會員註冊 <span class="en">Member registration</span></h2>
+    <p class="muted small">填寫姓名、電話、電郵即可提交。我們會寄出認證信到你的電郵，點擊信中的連結即完成註冊，可即時登入打卡。</p>
+
+    <form id="reg-form" class="steps" novalidate>
+      <div class="field">
+        <label for="name">姓名 <span class="en">Name</span></label>
+        <input id="name" name="name" type="text" autocomplete="name" maxlength="40" required>
+        <span class="err hidden" id="name-err"></span>
+      </div>
+
+      <div class="field">
+        <label for="phone">電話 <span class="en">Mobile</span></label>
+        <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="66123456" maxlength="20" required>
+        <span class="hint">澳門手機 8 位數字，可加 +853。</span>
+        <span class="err hidden" id="phone-err"></span>
+      </div>
+
+      <div class="field">
+        <label for="email">電郵 <span class="en">Email</span></label>
+        <input id="email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" required>
+        <span class="hint">認證信與日後登入驗證碼都會寄到這個電郵。</span>
+        <span class="err hidden" id="email-err"></span>
+      </div>
+
+      <label class="row small" style="gap:8px;align-items:flex-start">
+        <input type="checkbox" id="agree" style="width:auto;min-height:auto;margin-top:4px">
+        <span>我已閱讀並同意 <a href="/privacy.html" target="_blank" rel="noopener">私隱政策</a>。<span class="en">I have read and agree to the privacy policy.</span></span>
+      </label>
+
+      <button class="btn block" type="submit" id="submit-btn">提交註冊 <span class="en">Submit</span></button>
+      <p class="small muted" style="margin:0">已有帳號？<a href="/login.html">直接登入</a>。<span class="en">Already registered? Sign in.</span></p>
+    </form>
+
+    <div id="done" class="hidden">
+      <p class="small" id="done-note"></p>
+      <p class="small muted">收不到？請檢查垃圾郵件夾，或稍後重新提交。</p>
+      <a class="btn block" href="/login.html">前往登入 <span class="en">Sign in</span></a>
+    </div>
+
+    <p class="small muted hidden" id="status" role="status"></p>
+  </div>
+</main>
+
+<script src="/assets/reg-20261212a.js"></script>
+</body>
+</html>
