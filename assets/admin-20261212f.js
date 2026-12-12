@@ -253,9 +253,10 @@ function memberForm(id) {
 }
 
 /* ---------------- QR 註冊 / 登入 ---------------- */
-// QR 內容格式（預留版本位，日後可切 v2 走 pb_hooks 一次性 token）：
-//   maog://qr/v1/<urlencoded(email)>/<一次性密碼>
-const QR_PREFIX = 'maog://qr/v1/';
+// QR 內容格式 v2（無密碼）：maog://qr/v2/<urlencoded(email)>
+// 掃碼後系統向該電郵發送一次性 6 位驗證碼，會員輸碼即登入；全程不涉及密碼。
+// 舊版 v1（<email>/<固定憑據>）App 仍可掃，走原密碼登入路線。
+const QR_PREFIX = 'maog://qr/v2/';
 
 function hex(n) {
   const b = crypto.getRandomValues(new Uint8Array(n));
@@ -264,14 +265,25 @@ function hex(n) {
 
 // 注意：PocketBase 對 emailVisibility=false 的記錄會隱藏 email 欄位（連管理員列表也一樣），
 // 所以無電郵會員一律以 emailVisibility=true 建立／補寫，QR 才拿得到 identity。
-function qrPayload(email, pwd) {
+function qrPayload(email, secret) {
   const e = (email || '').trim();
   if (!e) throw new Error('此會員記錄取不到帳號電郵，無法生成 QR；請按「生成 QR」重新簽發');
-  return QR_PREFIX + encodeURIComponent(e) + '/' + pwd;
+  // 無電郵會員用的是 @noemail.invalid 佔位地址，收不到信，OTP 流程走不通，
+  // 只能沿用舊版 v1 固定憑據 QR（掃碼即以憑據作為密碼登入）。
+  if (/@noemail\.invalid$/i.test(e)) {
+    const s = (secret || '').trim();
+    if (!s) throw new Error('此無電郵會員沒有 QR 憑據，請改用真實電郵補登，或重新建立會員');
+    return 'maog://qr/v1/' + encodeURIComponent(e) + '/' + s;
+  }
+  return QR_PREFIX + encodeURIComponent(e);
+}
+
+function isNoEmail(member) {
+  return /@noemail\.invalid$/i.test(((member && member.email) || '').trim());
 }
 
 function qrCell(m) {
-  if (m.auth_method !== 'qr_password') return '<span class="chip off">電郵 OTP</span>';
+  if (m.auth_method !== 'qr_otp' && m.auth_method !== 'qr_password') return '<span class="chip off">電郵 OTP</span>';
   if (m.qr_state === 'used') return `<span class="chip open">已掃碼</span><div class="small muted">${esc(fmtDate(m.qr_used_at, false))}</div>`;
   if (m.qr_state === 'revoked') return '<span class="chip off">已撤銷</span>';
   return '<span class="chip">未掃碼</span>';
@@ -344,7 +356,7 @@ function watchQrLogin(id) {
       } else if (rec.qr_state === 'revoked') {
         el.style.background = '#fef2f2';
         el.style.color = '#991b1b';
-        el.innerHTML = '此 QR 已撤銷，掃碼會被 App 拒絕（密碼未改動）';
+        el.innerHTML = '此 QR 已撤銷，掃碼會被 App 拒絕';
       } else {
         el.style.background = '#f4f4f5';
         el.style.color = '';
@@ -354,25 +366,29 @@ function watchQrLogin(id) {
   }, 5000);
 }
 
-function showQrModal(member, pwd) {
+function showQrModal(member, secret) {
   let payload;
   try {
-    payload = qrPayload(member.email, pwd);
+    payload = qrPayload(member.email, secret || member.qr_secret || '');
   } catch (e) {
     toast(pbErr(e), true);
     return;
   }
+  const hintHtml = isNoEmail(member)
+    ? `1. 請對方在 App 登入頁按「掃碼註冊 / 登入」，掃描上面 QR code。<br>
+       2. 此會員沒有電郵，無法收驗證碼，QR 沿用固定憑據登入。<br>
+       3. 可重複使用；如需停用請按「撤銷」，之後按「顯示 QR」即可恢復。`
+    : `1. 請對方在 App 登入頁按「掃碼註冊 / 登入」，掃描上面 QR code。<br>
+       2. 掃碼後系統會向該會員的登記電郵發送一次性 6 位驗證碼，會員輸碼即完成登入。<br>
+       3. 整個流程不使用密碼，也不會要求設定或更改密碼。<br>
+       4. 此 QR 可重複使用；如需停用，請按「撤銷」，之後按「顯示 QR」即可恢復。
+請確保會員的 App 已更新到支援此流程的版本（掃碼後會出現驗證碼輸入框）。`;
   const body = `
     <div style="text-align:center">
       <div style="font-weight:600;margin-bottom:2px">${esc(member.name)}</div>
       <div class="small muted" style="margin-bottom:10px">${esc(member.member_no || '（未設會員編號）')}</div>
       <div id="qr-box" style="background:#fff;padding:8px;border-radius:10px;display:inline-block"></div>
-      <div class="hint" style="margin-top:12px;text-align:left">
-        1. 請對方在 App 登入頁按「掃碼註冊 / 登入」，掃描上面 QR code。<br>
-        2. 掃碼成功即自動登入，App 不會要求設定新密碼，會員密碼保持不變。<br>
-        3. 此 QR 可重複使用；如需停用，請按「撤銷」（只停用 QR，不改密碼），之後按「顯示 QR」即可恢復。
-建議先請會員把 App 更新到 1.4.2 或以上；舊版掃碼後仍會要求設定新密碼（不會影響此 QR 之後的登入）。
-      </div>
+      <div class="hint" style="margin-top:12px;text-align:left">${hintHtml}</div>
       <div id="qr-live" class="small" style="margin-top:10px;padding:8px;border-radius:8px;background:#f4f4f5">尚未掃碼（等待會員掃描…）</div>
       <div class="small muted" style="margin-top:8px">佔位電郵：${esc(member.email || '（讀取中，請重新整理）')}</div>
     </div>`;
@@ -414,36 +430,36 @@ function pbErr(e) {
   return (e && e.message) || '操作失敗';
 }
 
-// 顯示 / 重新簽發 QR：密碼固定不變（只有會員從未有固定 QR 憑據時才寫入一次）
+// 顯示 / 重新簽發 QR：QR 只帶登記電郵，登入靠一次性 6 位驗證碼，全程不設密碼
 async function issueQr(id) {
   const m = state.members.find((x) => x.id === id);
   if (!m) return;
-  let secret = (m.qr_secret || '').trim();
-  if (!secret) {
-    if (!confirm(`「${m.name}」尚未建立固定 QR 憑據。\n首次生成會設定一次 QR 密碼，之後簽發／撤銷都永不再改密碼。\n\n確定繼續？`)) return;
+  if (!(m.email || '').trim()) {
+    toast('此會員沒有登記電郵，無法用電郵驗證碼登入；請先補上電郵再生成 QR', true);
+    return;
+  }
+  const noEmail = isNoEmail(m);
+  if (noEmail && !(m.qr_secret || '').trim()) {
+    toast('此無電郵會員缺少 QR 憑據，請改用真實電郵補登，或重新建立會員', true);
+    return;
   }
   try {
     // emailVisibility 必須為 true，否則 PocketBase 連管理員列表都會遮掉 email，
     // QR payload 就沒有 identity 可用（這是「後台顯示不到 QR」的根因）。
     const patch = {
       emailVisibility: true,
-      auth_method: 'qr_password',
+      // 有電郵 → 走一次性驗證碼；無電郵（@noemail.invalid）→ 沿用固定憑據
+      auth_method: noEmail ? 'qr_password' : 'qr_otp',
       qr_state: 'pending',
       qr_issued_at: new Date().toISOString(),
       qr_used_at: '',
       qr_issued_by: (pb.authStore.model?.email || '').slice(0, 120),
     };
-    // 僅在「完全沒有固定憑據」時寫入一次 password；其餘情況絕不更新 password
-    if (!secret) {
-      secret = randomPassword();
-      patch.password = secret;
-      patch.passwordConfirm = secret;
-      patch.qr_secret = secret;
-    }
+    // 不寫 password / qr_secret：QR 流程已改為電郵一次性驗證碼，不再需要任何密碼
     const upd = await pb.collection('members').update(id, patch);
-    await audit('update', 'members', id, { qr: 'issue', password_changed: !m.qr_secret });
+    await audit('update', 'members', id, { qr: 'issue', password_changed: false });
     const merged = { ...m, ...(upd && typeof upd === 'object' ? upd : {}) };
-    await showQrModal(merged, secret);
+    await showQrModal(merged, m.qr_secret || '');
     loadMembers();
   } catch (e) { toast(pbErr(e), true); }
 }
@@ -451,14 +467,14 @@ async function issueQr(id) {
 // 撤銷 QR：只標記狀態，絕不改動密碼（App 掃碼後會檢查 qr_state 並拒絕登入）
 async function revokeQr(id) {
   const m = state.members.find((x) => x.id === id);
-  if (!m || !confirm(`確定撤銷「${m.name}」的 QR？\n撤銷後此 QR 不能再掃碼登入（重新顯示 QR 即可恢復），會員密碼不會被改動。`)) return;
+  if (!m || !confirm(`確定撤銷「${m.name}」的 QR？\n撤銷後此 QR 不能再掃碼登入（重新顯示 QR 即可恢復），不會影響會員的其他登入方式。`)) return;
   try {
     await pb.collection('members').update(id, {
       qr_state: 'revoked',
       qr_issued_at: '',
     });
     await audit('update', 'members', id, { qr: 'revoke', password_changed: false });
-    toast('已撤銷 QR（密碼未改動）');
+    toast('已撤銷 QR');
     loadMembers();
   } catch (e) { toast(pbErr(e), true); }
 }
