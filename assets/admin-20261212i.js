@@ -1234,7 +1234,7 @@ function debounce(fn, ms) {
 }
 function randomPassword() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
-  return Array.from(crypto.getRandomValues(new Uint32Array(24))).map((n) => abc[n % abc.length]).join('') + 'Aa1!';
+  return Array.from(crypto.getRandomValues(new Uint32Array(28))).map((n) => abc[n % abc.length]).join('') + 'Aa1!';
 }
 
 // boot
