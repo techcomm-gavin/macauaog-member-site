@@ -668,7 +668,7 @@ function eventForm(id) {
     }
     const next = seriesNext(s.draft, Date.now());
     host.innerHTML = next
-      ? `<div class="small"><strong>每週 ${esc(s.wds.map((i) => WEEKDAY_ABBR[i]).join(' '))} ${esc(s.timeVal)}</strong> · 時長 ${esc(hoursText(s.durationMinutes))}<br>
+      ? `<div class="small"><strong>${esc(bi('每週', 'Weekly'))} ${esc(s.wds.map((i) => weekdayLabel({ recurring_weekdays: [i] })).join(' '))} ${esc(s.timeVal)}</strong> · ${esc(bi('時長', 'Duration'))} ${esc(hoursText(s.durationMinutes))}<br>
          下一場 Next：<strong class="num">${esc(fmtDateKey(next.dateKey))} ${esc(fmtHM(next.start))} – ${esc(fmtHM(next.end))}</strong><br>
          打卡 Check-in：<span class="num">${esc(fmtHM(next.open))} – ${esc(fmtHM(next.close))}</span>（提前 ${esc(hoursText(s.leadMinutes))}）</div>`
       : '<span class="small err">無法計算下一場，請檢查設定。</span>';
@@ -919,7 +919,7 @@ async function initSheet() {
     try {
       state.events = await pb.collection('events').getFullList({ sort: 'title' });
       sel.innerHTML = state.events
-        .map((ev) => `<option value="${ev.id}">${esc(ev.title)} · 每週 ${esc(weekdayLabel(ev))} ${esc(seriesSpec(ev).startTime || '')}</option>`)
+        .map((ev) => `<option value="${ev.id}">${esc(ev.title)} · ${esc(bi('每週', 'Weekly'))} ${esc(weekdayLabel(ev))} ${esc(seriesSpec(ev).startTime || '')}</option>`)
         .join('');
       sel.addEventListener('change', () => { fillSessions().then(loadSheet); });
       dateSel.addEventListener('change', () => {
@@ -961,7 +961,7 @@ async function fillSessions() {
   const evId = document.querySelector('#sheet-event').value;
   const dateSel = document.querySelector('#sheet-date');
   const ev = state.events.find((x) => x.id === evId);
-  dateSel.innerHTML = '<option value="">— 選擇場次 —</option>';
+  dateSel.innerHTML = `<option value="">— ${esc(bi('選擇場次', 'Select session'))} —</option>`;
   if (!ev) return;
   try {
     sheetCache = await pb.collection('checkins').getFullList({
@@ -980,7 +980,7 @@ async function fillSessions() {
   sheetCache.forEach((c) => { const k = sessionKeyOf(c); if (k) counts.set(k, (counts.get(k) || 0) + 1); });
   dateSel.innerHTML = sorted.length
     ? sorted.map((k) => `<option value="${esc(k)}">${esc(fmtDateKey(k))}（${counts.get(k) || 0} 人）</option>`).join('')
-    : '<option value="">— 尚無場次 —</option>';
+    : `<option value="">— ${bi('尚無場次', 'No sessions yet')} —</option>`;
   const next = seriesNext(ev, now);
   const preferred = next && keys.has(next.dateKey) ? next.dateKey : (sorted[0] || '');
   if (preferred) dateSel.value = preferred;
@@ -1005,7 +1005,7 @@ function sheetTableHtml(rows, withSession) {
   return `
     <div class="table-wrap">
       <table>
-        <thead><tr>${withSession ? '<th style="width:96px">場次 Session</th>' : ''}<th style="width:44px">#</th><th>姓名 Name</th><th>電郵 Email</th><th>出席時間 Checked in</th><th>方式 Method</th><th>設備 Device</th><th>核實 Verified</th><th class="no-print" style="width:88px">操作 Actions</th></tr></thead>
+        <thead><tr>${withSession ? `<th style="width:96px">${esc(bi('場次', 'Session'))}</th>` : ''}<th style="width:44px">#</th><th>${esc(bi('姓名', 'Name'))}</th><th>${esc(bi('電郵', 'Email'))}</th><th>${esc(bi('出席時間', 'Checked in'))}</th><th>${esc(bi('方式', 'Method'))}</th><th>${esc(bi('設備', 'Device'))}</th><th>${esc(bi('核實', 'Verified'))}</th><th class="no-print" style="width:88px">${esc(bi('操作', 'Actions'))}</th></tr></thead>
         <tbody>
           ${rows.length ? rows.map((c, i) => `
             <tr>
@@ -1066,13 +1066,13 @@ async function loadSheet() {
     const when = rangeMode
       ? rangeText
       : (occ
-        ? `${fmtDateKey(dateKey)}　${fmtHM(occ.start)} – ${fmtHM(occ.end)}（打卡 ${fmtHM(occ.open)} 起）`
-        : `${fmtDateKey(dateKey) || '—'}　每週 ${weekdayLabel(ev)} ${spec.startTime || ''}（時長 ${hoursText(spec.durationMinutes)}）`);
+        ? `${fmtDateKey(dateKey)}　${fmtHM(occ.start)} – ${fmtHM(occ.end)}${bi('（打卡 ', ' (check-in from ')}${fmtHM(occ.open)}${bi(' 起）', ')')}`
+        : `${fmtDateKey(dateKey) || '—'}　${esc(bi('每週', 'Weekly'))} ${weekdayLabel(ev)} ${spec.startTime || ''}${bi('（時長 ', ' (duration ')}${hoursText(spec.durationMinutes)}）`);
 
     const blocks = groups.map((g) => {
       const gOcc = g.key !== '—' ? seriesOccurrenceOnDateKey(ev, g.key) : null;
-      const label = g.key === '—' ? '未標記場次'
-        : `${fmtDateKey(g.key)}${gOcc ? `　${fmtHM(gOcc.start)} – ${fmtHM(gOcc.end)}` : ''}（${g.rows.length} 人）`;
+      const label = g.key === '—' ? bi('未標記場次', 'Unlabelled session')
+        : `${fmtDateKey(g.key)}${gOcc ? `　${fmtHM(gOcc.start)} – ${fmtHM(gOcc.end)}` : ''}（${g.rows.length} ${bi('人', 'people')}）`;
       g.rows.forEach((c) => { c.__session = g.key === '—' ? '' : fmtDateKey(g.key); });
       return `
         <section class="sheet-block" style="margin-bottom:18px">
@@ -1083,23 +1083,25 @@ async function loadSheet() {
 
     host.innerHTML = `
       <div class="print-head">
-        <h2 style="margin-bottom:4px">澳門神召會 · 聚會出席表</h2>
-        <div class="small">Macau AOG — Attendant Sheet</div>
+        <h2 style="margin-bottom:4px">${esc(bi('澳門神召會 · 聚會出席表', 'Macau AOG — Gathering Attendance Sheet'))}</h2>
+        <div class="small">${esc(bi('聚會出席表', 'Attendance Sheet'))}</div>
       </div>
       <div class="row between" style="margin-bottom:12px">
         <div>
           <h3 style="margin-bottom:2px">${esc(ev.title)}</h3>
-          <div class="small muted">聚會地點 Location：${esc(ev.location_name || '—')}</div>
-          <div class="small muted">${rangeMode ? '日期範圍 Range' : '場次 Session'}：${esc(when)}</div>
-          ${rangeMode ? `<div class="small muted">場次數 Sessions：<strong class="num">${groups.length}</strong></div>` : ''}
+          <div class="small muted">${esc(bi('聚會地點', 'Location'))}：${esc(ev.location_name || '—')}</div>
+          <div class="small muted">${esc(rangeMode ? bi('日期範圍', 'Date range') : bi('場次', 'Session'))}：${esc(when)}</div>
+          ${rangeMode ? `<div class="small muted">${esc(bi('場次數', 'Sessions'))}：<strong class="num">${groups.length}</strong></div>` : ''}
         </div>
         <div class="small muted" style="text-align:right">
-          出席人數 Attendance：<strong class="num">${rows.length}</strong><br>
-          列印時間 Printed：${esc(printedAt)}
+          ${esc(bi('出席人數', 'Attendance'))}：<strong class="num">${rows.length}</strong><br>
+          ${esc(bi('列印時間', 'Printed'))}：${esc(printedAt)}
         </div>
       </div>
       ${rows.length ? blocks : `<p class="muted">${esc(t('common.empty'))}</p>`}
-      <p class="small muted no-print" style="margin-top:12px">提示：「列印 / PDF」在列印對話框把目的地改為「另存為 PDF」即可得到 PDF 檔；「匯出 Excel」會下載 .xls，可直接用 Excel 開啟。</p>`;
+      <p class="small muted no-print" style="margin-top:12px">${esc(bi(
+        '提示：「列印 / PDF」在列印對話框把目的地改為「另存為 PDF」即可得到 PDF 檔；「匯出 Excel」會下載 .xls，可直接用 Excel 開啟。',
+        'Tip: for “Print / PDF”, choose “Save as PDF” as the destination in the print dialog; “Export Excel” downloads an .xls file you can open directly in Excel.'))}</p>`;
 
     sheetExport = {
       eventTitle: ev.title, rangeMode, from, to, dateKey,
@@ -1115,8 +1117,8 @@ async function loadSheet() {
 
 /* Excel 匯出：以 HTML 表格產生 .xls（Excel / WPS / Numbers 均可開啟） */
 function exportSheetExcel() {
-  if (!sheetExport || !sheetExport.groups.length) { toast('沒有可匯出的出席資料', true); return; }
-  const head = ['場次 Session', '#', '姓名 Name', '電郵 Email', '出席時間 Checked in', '方式 Method', '設備 Device', '核實 Verified'];
+  if (!sheetExport || !sheetExport.groups.length) { toast(bi('沒有可匯出的出席資料', 'No attendance data to export'), true); return; }
+  const head = [bi('場次', 'Session'), '#', bi('姓名', 'Name'), bi('電郵', 'Email'), bi('出席時間', 'Checked in'), bi('方式', 'Method'), bi('設備', 'Device'), bi('核實', 'Verified')];
   const body = [];
   sheetExport.groups.slice().sort((a, b) => String(a.key).localeCompare(String(b.key))).forEach((g) => {
     g.rows.forEach((c, i) => {
@@ -1148,7 +1150,7 @@ function exportSheetExcel() {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  toast(`已匯出 ${body.length} 筆出席記錄`);
+  toast(bi(`已匯出 ${body.length} 筆出席記錄`, `Exported ${body.length} attendance records`));
 }
 
 /* 一鍵核實：把當前場次內 BLE / NFC 打卡標記為已核實（manual 打卡一律不動） */
