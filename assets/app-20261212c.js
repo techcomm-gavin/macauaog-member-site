@@ -601,7 +601,12 @@ export function seriesWindow(ev, at = Date.now()) {
 
 export function weekdayLabel(ev) {
   const s = seriesSpec(ev);
-  return s.weekdays.length ? s.weekdays.map((i) => WEEKDAY_ABBR[i]).join(' ') : '—';
+  if (!s.weekdays.length) return '—';
+  return s.weekdays.map((i) => {
+    const n = Number(i);
+    if (!(n >= 0 && n <= 6)) return '—';
+    return bi(WEEKDAY_TC[n], WEEKDAY_EN[n].slice(0, 3));
+  }).join(' ');
 }
 export function hoursText(minutes) {
   const h = Number(minutes) / 60;
@@ -769,17 +774,19 @@ function pickText(raw) {
   const zh = /[\u4e00-\u9fff]/.test(raw);
   if (!zh) return raw;
   if (lang() === 'en') {
-    let out = applyPhrases(raw);
-    if (/[\u4e00-\u9fff]/.test(out)) {
-      // 仍未翻譯的部分直接移除中文，保留可讀英文
-      out = out.replace(/[\u4e00-\u9fff][\u4e00-\u9fff0-9A-Za-z，。、：；！？（）「」『』·\-…]*\s*/g, '').trim();
+    const out = applyPhrases(raw);
+    if (!/[\u4e00-\u9fff]/.test(out)) return out;
+    // 仍有未翻譯中文：取「中文 English」中排在後面的英文段
+    const m = out.match(/[A-Za-z][A-Za-z0-9 .,'’&/:+\-]{2,}\s*$/);
+    if (m) {
+      const head = out.slice(0, out.length - m[0].length).replace(/[\u4e00-\u9fff\u3000-\u303f，。、；：！？（）「」『』·…]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      return (head + ' ' + m[0]).trim();
     }
-    return out || raw;
+    return raw;
   }
-  // 中文模式：移除中英並列的英文殘留
+  // 中文模式：只移除「緊接在中文後面」的英文並列段，保留開頭的英文詞（如 PDF / Excel）
   let out = raw;
   out = out.replace(/(?<=[\u4e00-\u9fff）】」』。！？：])\s*[A-Za-z][A-Za-z0-9 .,'’&/:\-]*/g, '');
-  out = out.replace(/^[A-Za-z][A-Za-z0-9 .,'’&/:\-]*\s*(?=[\u4e00-\u9fff])/, '');
   out = out.replace(/[ \t]{2,}/g, ' ').trim();
   return out || raw;
 }
