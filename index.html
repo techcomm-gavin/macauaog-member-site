@@ -109,7 +109,7 @@ function seriesLine(ev) {
   if (s.hh == null) return bi('時間待定', 'Time TBA');
   const endH = s.hh * 60 + s.mm + s.durationMinutes;
   const endHM = `${String(Math.floor((endH % 1440) / 60)).padStart(2, '0')}:${String(endH % 60).padStart(2, '0')}`;
-  return `${bi('每週', 'Weekly')} ${weekdayLabel(ev)} · ${s.startTime} – ${endHM}（${hoursText(s.durationMinutes)}）`;
+  return `${bi('', 'Weekly ')}${weekdayLabel(ev)} · ${s.startTime} – ${endHM}${bi('（', '(')}${hoursText(s.durationMinutes)}${bi('）', ')')}`;
 }
 
 function render() {
