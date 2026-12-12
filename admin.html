@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>管理後台 | Admin — 澳門神召會</title>
+<title data-i18n="page.title.admin">管理後台</title>
 <link rel="stylesheet" href="/assets/style.css?v=20261210a">
 <link rel="icon" href="/assets/favicon.svg?v=20261209a" type="image/svg+xml">
 </head>
@@ -22,11 +22,11 @@
 <div class="wrap">
   <div class="admin-shell">
     <aside class="rail no-print">
-      <button type="button" data-tab="members" class="active">會員 <span class="en" style="display:inline">Members</span></button>
-      <button type="button" data-tab="events">活動 <span class="en" style="display:inline">Events</span></button>
-      <button type="button" data-tab="devices">設備 <span class="en" style="display:inline">Devices</span></button>
-      <button type="button" data-tab="sheet">出席表 <span class="en" style="display:inline">Sheet</span></button>
-      <button type="button" data-tab="audit">稽核 <span class="en" style="display:inline">Audit</span></button>
+      <button type="button" data-tab="members" class="active" data-i18n="admin.tab.members">會員</button>
+      <button type="button" data-tab="events" data-i18n="admin.tab.events">活動</button>
+      <button type="button" data-tab="devices" data-i18n="admin.tab.devices">設備</button>
+      <button type="button" data-tab="sheet" data-i18n="admin.tab.sheet">出席表</button>
+      <button type="button" data-tab="audit" data-i18n="admin.tab.audit">稽核</button>
     </aside>
 
     <main>
@@ -34,18 +34,26 @@
       <section data-panel="members">
         <div class="panel-head no-print">
           <div>
-            <h1>會員管理</h1>
-            <p class="muted small" style="margin:0">帳號由辦公室開設；登入一律使用電郵 OTP。</p>
+            <h1 data-i18n="admin.members.title">會員管理</h1>
+            <p class="muted small" style="margin:0" data-i18n="admin.members.lede">帳號由辦公室開設；登入一律使用電郵 OTP。</p>
           </div>
           <div class="filters">
-            <input type="search" id="member-search" placeholder="搜尋姓名／電郵／會員編號">
-            <button class="btn small" type="button" id="member-new">新增會員</button>
+            <input type="search" id="member-search" placeholder="搜尋姓名／電郵／會員編號" data-i18n-ph="admin.members.search">
+            <button class="btn small" type="button" id="member-new" data-i18n="admin.members.new">新增會員</button>
           </div>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>會員編號</th><th>姓名</th><th>電郵</th><th>角色</th><th>狀態</th><th>建立</th><th></th></tr></thead>
-            <tbody id="member-rows"><tr><td colspan="7" class="muted">載入中…</td></tr></tbody>
+            <thead><tr>
+              <th data-i18n="admin.th.memberno">會員編號</th>
+              <th data-i18n="admin.th.name">姓名</th>
+              <th data-i18n="admin.th.email">電郵</th>
+              <th data-i18n="admin.th.role">角色</th>
+              <th data-i18n="admin.th.status">狀態</th>
+              <th data-i18n="admin.th.created">建立</th>
+              <th></th>
+            </tr></thead>
+            <tbody id="member-rows"><tr><td colspan="7" class="muted" data-i18n="admin.loading">載入中…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -54,15 +62,25 @@
       <section data-panel="events" class="hidden">
         <div class="panel-head no-print">
           <div>
-            <h1>活動管理 · 每週聚會</h1>
-            <p class="muted small" style="margin:0">活動以「每週重複系列」管理：只需設定開始時間 From Time、聚會時長與打卡提前時數，並勾選星期（S / M / T / W / Th / F / Sa 可多選）。同一系列的打卡會累積在同一活動下，不需逐場新增。</p>
+            <h1 data-i18n="admin.events.title">活動管理 · 每週聚會</h1>
+            <p class="muted small" style="margin:0" data-i18n="admin.events.lede">活動以「每週重複系列」管理：只需設定開始時間、聚會時長與打卡提前時數，並勾選星期。同一系列的打卡會累積在同一活動下。</p>
           </div>
-          <button class="btn small" type="button" id="event-new">新增活動</button>
+          <button class="btn small" type="button" id="event-new" data-i18n="admin.events.new">新增活動</button>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>活動</th><th>聚會地點</th><th>每週</th><th>時間 · 時長</th><th>打卡時段</th><th>下一場</th><th>綁定設備</th><th>狀態</th><th></th></tr></thead>
-            <tbody id="event-rows"><tr><td colspan="9" class="muted">載入中…</td></tr></tbody>
+            <thead><tr>
+              <th data-i18n="admin.th.event">活動</th>
+              <th data-i18n="admin.th.location">聚會地點</th>
+              <th data-i18n="admin.th.weekly">每週</th>
+              <th data-i18n="admin.th.time">時間 · 時長</th>
+              <th data-i18n="admin.th.window">打卡時段</th>
+              <th data-i18n="admin.th.next">下一場</th>
+              <th data-i18n="admin.th.mapped">綁定設備</th>
+              <th data-i18n="admin.th.status">狀態</th>
+              <th></th>
+            </tr></thead>
+            <tbody id="event-rows"><tr><td colspan="9" class="muted" data-i18n="admin.loading">載入中…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -71,23 +89,32 @@
       <section data-panel="devices" class="hidden">
         <div class="panel-head no-print">
           <div>
-            <h1>設備管理 · 手機登記</h1>
-            <p class="muted small" style="margin:0">登記手機時必須先選設備類型（BLE / NFC），再填識別碼；一台設備可同時映射到多個活動（多對多）。</p>
+            <h1 data-i18n="admin.devices.title">設備管理 · 手機登記</h1>
+            <p class="muted small" style="margin:0" data-i18n="admin.devices.lede">登記手機時必須先選設備類型（BLE / NFC），再填識別碼；一台設備可同時映射到多個活動。</p>
           </div>
           <div class="filters">
             <select id="device-filter">
-              <option value="">全部類型</option>
+              <option value="" data-i18n="admin.devices.all">全部類型</option>
               <option value="ble">BLE</option>
               <option value="nfc">NFC</option>
-              <option value="__unmapped">未映射任何活動</option>
+              <option value="__unmapped" data-i18n="admin.devices.unmapped">未映射任何活動</option>
             </select>
-            <button class="btn small" type="button" id="device-new">登記設備</button>
+            <button class="btn small" type="button" id="device-new" data-i18n="admin.devices.new">登記設備</button>
           </div>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>標籤</th><th>類型</th><th>識別碼</th><th>綁定活動（可多個）</th><th>登記會員</th><th>平台</th><th>最後回報</th><th></th></tr></thead>
-            <tbody id="device-rows"><tr><td colspan="8" class="muted">載入中…</td></tr></tbody>
+            <thead><tr>
+              <th data-i18n="admin.th.label">標籤</th>
+              <th data-i18n="admin.th.type">類型</th>
+              <th data-i18n="admin.th.ident">識別碼</th>
+              <th data-i18n="admin.th.mappedev">綁定活動（可多個）</th>
+              <th data-i18n="admin.th.member">登記會員</th>
+              <th data-i18n="admin.th.platform">平台</th>
+              <th data-i18n="admin.th.lastseen">最後回報</th>
+              <th></th>
+            </tr></thead>
+            <tbody id="device-rows"><tr><td colspan="8" class="muted" data-i18n="admin.loading">載入中…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -96,37 +123,43 @@
       <section data-panel="sheet" class="hidden">
         <div class="panel-head no-print">
           <div>
-            <h1>出席表</h1>
-            <p class="muted small" style="margin:0">選擇活動後可列印，或於列印對話框選擇「另存為 PDF」。管理員可按每筆記錄右側的「刪除」移除誤打卡記錄（會寫入稽核記錄）。</p>
+            <h1 data-i18n="admin.sheet.title">出席表</h1>
+            <p class="muted small" style="margin:0" data-i18n="admin.sheet.lede">選擇活動後可列印，或於列印對話框選擇「另存為 PDF」。可逐筆刪除誤打卡記錄（會寫入稽核記錄）。</p>
           </div>
           <div class="filters">
             <select id="sheet-event"></select>
             <select id="sheet-date" title="單一場次"></select>
-            <span class="small muted" style="align-self:center">或日期範圍</span>
-            <input type="date" id="sheet-from" title="起始日期" style="width:auto">
+            <span class="small muted" style="align-self:center" data-i18n="admin.sheet.orrange">或日期範圍</span>
+            <input type="date" id="sheet-from" title="起始日期" data-i18n-title="admin.sheet.from" style="width:auto">
             <span class="small muted" style="align-self:center">–</span>
-            <input type="date" id="sheet-to" title="結束日期" style="width:auto">
-            <button class="btn small" type="button" id="sheet-range-clear">清除範圍</button>
-            <label class="small row" style="gap:6px"><input type="checkbox" id="sheet-verified-only" style="width:auto;min-height:auto">只顯示已核實</label>
-            <button class="btn small" type="button" id="sheet-verify-all">一鍵核實 BLE/NFC</button>
-            <button class="btn small" type="button" id="sheet-print">列印</button>
-            <button class="btn small" type="button" id="sheet-pdf">PDF 匯出</button>
-            <button class="btn small" type="button" id="sheet-excel">Excel 匯出</button>
+            <input type="date" id="sheet-to" title="結束日期" data-i18n-title="admin.sheet.to" style="width:auto">
+            <button class="btn small" type="button" id="sheet-range-clear" data-i18n="admin.sheet.clear">清除範圍</button>
+            <label class="small row" style="gap:6px"><input type="checkbox" id="sheet-verified-only" style="width:auto;min-height:auto"><span data-i18n="admin.sheet.verifiedonly">只顯示已核實</span></label>
+            <button class="btn small" type="button" id="sheet-verify-all" data-i18n="admin.sheet.verifyall">一鍵核實 BLE/NFC</button>
+            <button class="btn small" type="button" id="sheet-print" data-i18n="admin.sheet.print">列印</button>
+            <button class="btn small" type="button" id="sheet-pdf" data-i18n="admin.sheet.pdf">PDF 匯出</button>
+            <button class="btn small" type="button" id="sheet-excel" data-i18n="admin.sheet.excel">Excel 匯出</button>
           </div>
         </div>
         <div class="card" id="sheet-host">
-          <p class="muted">選擇活動以產生出席表。</p>
+          <p class="muted" data-i18n="admin.sheet.empty">選擇活動以產生出席表。</p>
         </div>
       </section>
 
       <!-- ============ AUDIT ============ -->
       <section data-panel="audit" class="hidden">
-        <h1>稽核記錄</h1>
-        <p class="muted small">後台每一次新增、修改、刪除都會留下記錄。</p>
+        <h1 data-i18n="admin.audit.title">稽核記錄</h1>
+        <p class="muted small" data-i18n="admin.audit.lede">後台每一次新增、修改、刪除都會留下記錄。</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>時間</th><th>操作者</th><th>動作</th><th>目標</th><th>細節</th></tr></thead>
-            <tbody id="audit-rows"><tr><td colspan="5" class="muted">載入中…</td></tr></tbody>
+            <thead><tr>
+              <th data-i18n="admin.th.time">時間</th>
+              <th data-i18n="admin.th.actor">操作者</th>
+              <th data-i18n="admin.th.action">動作</th>
+              <th data-i18n="admin.th.target">目標</th>
+              <th data-i18n="admin.th.detail">細節</th>
+            </tr></thead>
+            <tbody id="audit-rows"><tr><td colspan="5" class="muted" data-i18n="admin.loading">載入中…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -137,6 +170,6 @@
 <dialog class="modal" id="modal"></dialog>
 
 <script src="/assets/qrcode.js?v=20261212c"></script>
-<script type="module" src="/assets/admin-20261212j.js"></script>
+<script type="module" src="/assets/admin-20261212k.js"></script>
 </body>
 </html>
