@@ -122,8 +122,23 @@ try {
         ], $admin);
     }
 
-    // 歡迎信（沿用 members 的密碼重設通道，模板已改為歡迎信）
-    pb_http('POST', '/api/collections/members/request-password-reset', ['email' => $email], $admin);
+    // 歡迎信：以 welcome_mails 專用一次性記錄寄出，寄完即刪，不殘留任何資料
+    try {
+        $wmPass = bin2hex(random_bytes(24)) . 'Aa1!';
+        $wm = pb_http('POST', '/api/collections/welcome_mails/records', [
+            'email'           => $email,
+            'name'            => $name,
+            'password'        => $wmPass,
+            'passwordConfirm' => $wmPass,
+            'emailVisibility' => true,
+        ], $admin);
+        if (($wm['code'] ?? 0) === 200 && !empty($wm['data']['id'])) {
+            pb_http('POST', '/api/collections/welcome_mails/request-verification', ['email' => $email], $admin);
+            pb_http('DELETE', '/api/collections/welcome_mails/records/' . $wm['data']['id'], null, $admin);
+        }
+    } catch (Throwable $e) {
+        error_log('welcome mail: ' . $e->getMessage());
+    }
 
     page('註冊完成', '<p>多謝 ' . esc($name) . '，你的會員帳號已開通，可以即時登入打卡。</p>'
         . '<p style="color:#5b6570">登入方法：輸入電郵 <b>' . esc($email) . '</b>，系統會寄出 6 位驗證碼。'
