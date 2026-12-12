@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -36,7 +36,7 @@
     <div class="hero-actions">
       <a class="btn" href="/login.html" data-i18n="home.cta.signin" data-auth-cta="hero">會員登入</a>
       <a class="btn secondary" href="/download/" data-i18n="home.cta.app">下載會員 App</a>
-        <a class="btn secondary" href="/portal/register.html" data-guest-cta="hero">立即註冊<span class="en"> Register</span></a>
+      <a class="btn secondary" href="/portal/register.html" data-i18n="home.cta.register" data-guest-cta="hero">立即註冊</a>
     </div>
   </div>
 </section>
@@ -46,7 +46,6 @@
     <div class="row between">
       <div>
         <h2 data-i18n="home.today">今日聚會</h2>
-        <p class="en">Today's gatherings</p>
       </div>
     </div>
     <div id="today" class="stack"><span class="muted" data-i18n="common.loading">載入中…</span></div>
@@ -60,53 +59,57 @@
 
   <section class="card">
     <h2 data-i18n="home.contact">聚會地點</h2>
-    <p class="en">Where we meet</p>
-    <p>澳門東望洋街 15 號 E<br><span class="en">15-E Rua de Ferreira do Amaral, Macau</span></p>
-    <p class="small muted">電話 <a href="tel:+85328375472">(853) 2837 5472</a> · 電郵 <a href="mailto:maogmac2017@gmail.com">maogmac2017@gmail.com</a></p>
+    <p data-i18n="home.addr">澳門東望洋街 15 號 E</p>
+    <p class="small muted"><span data-i18n="home.phone">電話</span> <a href="tel:+85328375472">(853) 2837 5472</a> · <span data-i18n="home.email">電郵</span> <a href="mailto:maogmac2017@gmail.com">maogmac2017@gmail.com</a></p>
   </section>
 </main>
 
 <footer class="site-footer">
   <div class="footer-inner">
-    <div>澳門神召會（加拿大神召會澳門）<br><span class="small">Macau AOG — Canadian Assemblies of God, Macau</span></div>
-    <div class="small"><a href="/privacy.html">私隱政策與個資聲明</a> · <a href="/login.html" data-i18n="nav.signin" data-auth-cta="footer">會員登入</a></div>
+    <div data-i18n="brand.full">澳門神召會（加拿大神召會澳門）</div>
+    <div class="small"><a href="/privacy.html" data-i18n="footer.privacy">私隱政策與個資聲明</a> · <a href="/login.html" data-i18n="nav.signin" data-auth-cta="footer">會員登入</a></div>
   </div>
 </footer>
 
 <script type="module">
 import {
-  pb, t, initLangSwitch, initHeader, esc, fmtDate, currentUser,
+  pb, t, bi, lang, initLangSwitch, initHeader, esc, fmtDate, currentUser,
   seriesSpec, seriesNext, seriesWindow, seriesOccurrenceOnDateKey, weekdayLabel,
   hoursText, moDateKey, fmtHM, fmtDateKey,
-} from '/assets/app-20261212b.js';
+} from '/assets/app-20261212c.js';
 
 initLangSwitch();
 initHeader();
-window.addEventListener('langchange', () => { render(); });
+window.addEventListener('langchange', () => { paintTitle(); render(); });
+
+function paintTitle() {
+  document.title = `${t('page.title.home')} — ${t('brand.name')}`;
+}
+paintTitle();
 
 let cache = [];
 
 function chipFor(ev) {
   const now = Date.now();
-  if (!ev.is_active) return `<span class="chip off">停用 / Inactive</span>`;
-  if (seriesWindow(ev, now)) return `<span class="chip open">打卡時段開放 · Open</span>`;
+  if (!ev.is_active) return `<span class="chip off">${esc(bi('停用', 'Inactive'))}</span>`;
+  if (seriesWindow(ev, now)) return `<span class="chip open">${esc(bi('打卡時段開放', 'Check-in open'))}</span>`;
   const today = seriesOccurrenceOnDateKey(ev, moDateKey(now));
   if (today) {
-    if (now < today.open) return `<span class="chip off">今日 ${esc(fmtHM(today.start))} 開始 · Not yet</span>`;
-    return `<span class="chip off">今日場次已結束 · Ended</span>`;
+    if (now < today.open) return `<span class="chip off">${esc(bi(`今日 ${fmtHM(today.start)} 開始`, `Starts today ${fmtHM(today.start)}`))}</span>`;
+    return `<span class="chip off">${esc(bi('今日場次已結束', 'Ended for today'))}</span>`;
   }
   const next = seriesNext(ev, now);
   return next
-    ? `<span class="chip off">下次 Next ${esc(fmtDateKey(next.dateKey))} ${esc(fmtHM(next.start))}</span>`
+    ? `<span class="chip off">${esc(bi('下次', 'Next'))} ${esc(fmtDateKey(next.dateKey))} ${esc(fmtHM(next.start))}</span>`
     : `<span class="chip off">—</span>`;
 }
 
 function seriesLine(ev) {
   const s = seriesSpec(ev);
-  if (s.hh == null) return '時間待定 TBA';
+  if (s.hh == null) return bi('時間待定', 'Time TBA');
   const endH = s.hh * 60 + s.mm + s.durationMinutes;
   const endHM = `${String(Math.floor((endH % 1440) / 60)).padStart(2, '0')}:${String(endH % 60).padStart(2, '0')}`;
-  return `每週 ${weekdayLabel(ev)} · ${s.startTime} – ${endHM}（${hoursText(s.durationMinutes)}）`;
+  return `${bi('每週', 'Weekly')} ${weekdayLabel(ev)} · ${s.startTime} – ${endHM}（${hoursText(s.durationMinutes)}）`;
 }
 
 function render() {
@@ -142,7 +145,7 @@ function render() {
   todayHost.innerHTML = source.map(({ ev, occ }) => `
     <div class="row between" style="border-bottom:1px solid var(--grey-200);padding-bottom:10px">
       <div><strong>${esc(ev.title)}</strong><br><span class="small muted">${esc(ev.location_name || '—')} · ${esc(fmtHM(occ.start))}–${esc(fmtHM(occ.end))}</span></div>
-      <div class="num small muted">${esc(fmtDateKey(occ.dateKey))}${todays.length ? '' : '<br><span class="muted">下次 Next</span>'}</div>
+      <div class="num small muted">${esc(fmtDateKey(occ.dateKey))}${todays.length ? '' : `<br><span class="muted">${esc(bi('下次', 'Next'))}</span>`}</div>
     </div>`).join('') + (currentUser() ? '' : `<p class="small muted">${esc(t('login.lede'))}</p>`);
 }
 
