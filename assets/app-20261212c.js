@@ -126,6 +126,8 @@ const DICT = {
   'admin.th.target': ['目標', 'Target'],
   'admin.th.detail': ['細節', 'Detail'],
   'page.title.admin': ['管理後台', 'Admin'],
+  'page.title.privacy': ['私隱政策與個資聲明', 'Privacy & personal data'],
+  'page.title.download': ['下載會員 App', 'Get the App'],
 
   /* --- added 20261212c: register / nav / misc --- */
   'common.register': ['註冊', 'Register'],
