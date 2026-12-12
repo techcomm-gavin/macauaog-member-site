@@ -72,11 +72,11 @@
 </footer>
 
 <script type="module">
-import {
+import { dataLabel, 
   pb, t, bi, lang, initLangSwitch, initHeader, esc, fmtDate, currentUser,
   seriesSpec, seriesNext, seriesWindow, seriesOccurrenceOnDateKey, weekdayLabel,
   hoursText, moDateKey, fmtHM, fmtDateKey,
-} from '/assets/app-20261213e.js';
+} from '/assets/app-20261213f.js';
 
 initLangSwitch();
 initHeader();
@@ -123,9 +123,9 @@ function render() {
   }
   list.innerHTML = cache.map((ev) => `
     <article class="gather">
-      <h3>${esc(ev.title)}</h3>
-      ${ev.description ? `<p class="small muted">${esc(ev.description).slice(0, 120)}</p>` : ''}
-      <p class="meta">${esc(ev.location_name || '—')}</p>
+      <h3>${esc(dataLabel(ev.title))}</h3>
+      ${ev.description ? `<p class="small muted">${esc(dataLabel(ev.description)).slice(0, 160)}</p>` : ''}
+      <p class="meta">${esc(ev.location_name ? dataLabel(ev.location_name) : '—')}</p>
       <p class="meta num">${esc(seriesLine(ev))}</p>
       <p>${chipFor(ev)}</p>
     </article>`).join('');
@@ -144,7 +144,7 @@ function render() {
       .slice(0, 3);
   todayHost.innerHTML = source.map(({ ev, occ }) => `
     <div class="row between" style="border-bottom:1px solid var(--grey-200);padding-bottom:10px">
-      <div><strong>${esc(ev.title)}</strong><br><span class="small muted">${esc(ev.location_name || '—')} · ${esc(fmtHM(occ.start))}–${esc(fmtHM(occ.end))}</span></div>
+      <div><strong>${esc(dataLabel(ev.title))}</strong><br><span class="small muted">${esc(ev.location_name ? dataLabel(ev.location_name) : '—')} · ${esc(fmtHM(occ.start))}–${esc(fmtHM(occ.end))}</span></div>
       <div class="num small muted">${esc(fmtDateKey(occ.dateKey))}${todays.length ? '' : `<br><span class="muted">${esc(bi('下次', 'Next'))}</span>`}</div>
     </div>`).join('') + (currentUser() ? '' : `<p class="small muted">${esc(t('login.lede'))}</p>`);
 }
