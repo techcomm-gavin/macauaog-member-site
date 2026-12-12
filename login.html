@@ -68,7 +68,7 @@
 </main>
 
 <script type="module">
-import { pb, t, bi, initLangSwitch, initHeader, currentUser, esc, startSession } from '/assets/app-20261213e.js';
+import { pb, t, bi, initLangSwitch, initHeader, currentUser, esc, startSession } from '/assets/app-20261213f.js';
 
 initLangSwitch();
 initHeader();
@@ -77,7 +77,7 @@ const qs = new URLSearchParams(location.search);
 const nextParam = qs.get('next') || '';
 // 同一個網頁帳號只允許一部裝置；被其他電腦／瀏覽器登入取代時，講清楚原因。
 if (qs.get('kicked') === '1') {
-  setTimeout(() => setStatus(bi('你的帳戶已在另一部電腦／瀏覽器登入（網頁只允許一部裝置），此裝置已自動登出，請重新登入。', 'Signed in on another device. Web allows one device only, so this device was signed out. Please sign in again.'), true), 0);
+  setTimeout(() => showStatusPair('你的帳戶已在另一部電腦／瀏覽器登入（網頁只允許一部裝置），此裝置已自動登出，請重新登入。', 'Signed in on another device. Web allows one device only, so this device was signed out. Please sign in again.', true), 0);
 }
 const stepEmail = document.querySelector('#step-email');
 const stepCode = document.querySelector('#step-code');
@@ -90,6 +90,20 @@ const resendBtn = document.querySelector('#resend-btn');
 
 let otpId = null;
 let emailValue = '';
+
+/* 已顯示的提示文字記住其「中英對」，語言切換時即時重繪，避免切英文後仍見中文錯誤。 */
+const liveText = new Map();
+function setLive(el, zh, en) {
+  liveText.set(el, [zh, en]);
+  el.textContent = bi(zh, en);
+}
+function clearLive(el) {
+  liveText.delete(el);
+  el.textContent = '';
+}
+window.addEventListener('langchange', () => {
+  liveText.forEach(([zh, en], el) => { el.textContent = bi(zh, en); });
+});
 let cooldown = 0;
 let timer = null;
 
@@ -103,6 +117,12 @@ function setStatus(msg, isErr = false) {
   statusEl.textContent = msg;
   statusEl.classList.toggle('hidden', !msg);
   statusEl.style.color = isErr ? 'var(--danger-600)' : 'var(--grey-600)';
+}
+
+/* 需要跟隨語言重繪的狀態訊息（帶中英對） */
+function showStatusPair(zh, en, isErr = true) {
+  liveText.set(statusEl, [zh, en]);
+  setStatus(bi(zh, en), isErr);
 }
 
 function startCooldown(sec) {
@@ -137,7 +157,7 @@ stepEmail.addEventListener('submit', async (e) => {
   emailErr.classList.add('hidden');
   const email = (emailInput.value || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    emailErr.textContent = bi('請輸入有效電郵', 'Enter a valid email');
+    setLive(emailErr, '請輸入有效電郵', 'Enter a valid email');
     emailErr.classList.remove('hidden');
     return;
   }
@@ -185,7 +205,7 @@ stepCode.addEventListener('submit', async (e) => {
   otpErr.classList.add('hidden');
   const code = digits.map((d) => d.value).join('');
   if (code.length !== 6) {
-    otpErr.textContent = bi('請輸入六位數驗證碼', 'Enter the six-digit code');
+    setLive(otpErr, '請輸入六位數驗證碼', 'Enter the six-digit code');
     otpErr.classList.remove('hidden');
     return;
   }
@@ -199,10 +219,12 @@ stepCode.addEventListener('submit', async (e) => {
     const target = nextParam || (user?.is_admin ? '/admin.html' : '/member.html');
     location.replace(target);
   } catch (err) {
-    const msg = (err?.status === 400 || err?.status === 404)
-      ? bi('驗證碼錯誤或已失效，請重新發送', 'Code is wrong or expired — please resend')
-      : err.message;
-    otpErr.textContent = msg;
+    if (err?.status === 400 || err?.status === 404) {
+      setLive(otpErr, '驗證碼錯誤或已失效，請重新發送', 'Code is wrong or expired — please resend');
+    } else {
+      clearLive(otpErr);
+      otpErr.textContent = err.message;
+    }
     otpErr.classList.remove('hidden');
   } finally {
     btn.disabled = false;
