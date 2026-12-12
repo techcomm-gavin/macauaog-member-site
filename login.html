@@ -13,7 +13,7 @@
     <a class="brand" href="/"><span class="brand-mark">AOG</span><span data-i18n="brand.name">澳門神召會</span></a>
     <nav class="nav">
       <a href="/" data-i18n="nav.home">首頁</a>
-      <a href="/portal/register.html">註冊</a>
+      <a href="/portal/register.html" data-i18n="common.register">註冊</a>
       <a href="/privacy.html" data-i18n="nav.privacy">私隱</a>
       <button class="lang-switch" type="button">EN</button>
     </nav>
@@ -28,38 +28,38 @@
     <!-- step 1: email -->
     <form id="step-email" class="steps" novalidate>
       <div class="field">
-        <label for="email"><span data-i18n="login.email">電郵</span><span class="en">Email</span></label>
+        <label for="email" data-i18n="login.email">電郵</label>
         <input id="email" name="email" type="email" inputmode="email" autocomplete="email" required>
         <span class="err hidden" id="email-err"></span>
       </div>
       <label class="row small" style="gap:8px;align-items:flex-start">
         <input type="checkbox" id="as-admin-toggle" style="width:auto;min-height:auto;margin-top:4px">
-        <span><span data-i18n="login.asAdmin">以管理人員身份登入</span><span class="en" data-i18n="login.asAdmin.hint">此選項只表示意圖，權限一律由後台角色決定。</span></span>
+        <span><span data-i18n="login.asAdmin">以管理人員身份登入</span><br><span class="small muted" data-i18n="login.asAdmin.hint">此選項只表示意圖，權限一律由後台角色決定。</span></span>
       </label>
       <button class="btn block" type="submit" data-i18n="login.send">發送驗證碼</button>
-      <p class="small muted" style="margin:0">未有帳號？<a href="/portal/register.html"><strong>立即註冊</strong></a><span class="en"> No account yet? <a href="/portal/register.html"><strong>Register now</strong></a>.</span></p>
+      <p class="small muted" style="margin:0" data-i18n-html="login.noreg.link">未有帳號？<a href="/portal/register.html"><strong>立即註冊</strong></a></p>
     </form>
 
     <!-- step 2: code -->
     <form id="step-code" class="steps hidden" novalidate>
-      <p class="small" id="sent-note">驗證碼已寄出，請檢查電郵。</p>
+      <p class="small" id="sent-note" data-i18n="login.sent.note">驗證碼已寄出，請檢查電郵。</p>
       <div class="field">
-        <label for="otp"><span data-i18n="login.code">驗證碼</span><span class="en">Verification code</span></label>
+        <label for="otp" data-i18n="login.code">驗證碼</label>
         <div class="otp-boxes">
-          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="digit 1">
-          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 2">
-          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 3">
-          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 4">
-          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 5">
-          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 6">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="digit 1" data-i18n-aria="login.digit">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 2" data-i18n-aria="login.digit">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 3" data-i18n-aria="login.digit">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 4" data-i18n-aria="login.digit">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 5" data-i18n-aria="login.digit">
+          <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="digit 6" data-i18n-aria="login.digit">
         </div>
-        <span class="hint" id="expire-hint">驗證碼 15 分鐘內有效。</span>
+        <span class="hint" id="expire-hint" data-i18n="login.expire.hint">驗證碼 15 分鐘內有效。</span>
         <span class="err hidden" id="otp-err"></span>
       </div>
       <button class="btn block" type="submit" data-i18n="login.verify">登入</button>
       <div class="row between small">
-        <button class="btn secondary small" type="button" id="resend-btn">重新發送</button>
-        <button class="btn secondary small" type="button" id="back-btn">更改電郵</button>
+        <button class="btn secondary small" type="button" id="resend-btn" data-i18n="login.resend">重新發送</button>
+        <button class="btn secondary small" type="button" id="back-btn" data-i18n="login.change">更改電郵</button>
       </div>
     </form>
 
@@ -68,7 +68,7 @@
 </main>
 
 <script type="module">
-import { pb, t, initLangSwitch, initHeader, currentUser, esc, startSession } from '/assets/app-20261212b.js';
+import { pb, t, bi, initLangSwitch, initHeader, currentUser, esc, startSession } from '/assets/app-20261212c.js';
 
 initLangSwitch();
 initHeader();
@@ -77,7 +77,7 @@ const qs = new URLSearchParams(location.search);
 const nextParam = qs.get('next') || '';
 // 同一個網頁帳號只允許一部裝置；被其他電腦／瀏覽器登入取代時，講清楚原因。
 if (qs.get('kicked') === '1') {
-  setTimeout(() => setStatus('你的帳戶已在另一部電腦／瀏覽器登入（網頁只允許一部裝置），此裝置已自動登出，請重新登入。 / Signed in on another device', true), 0);
+  setTimeout(() => setStatus(bi('你的帳戶已在另一部電腦／瀏覽器登入（網頁只允許一部裝置），此裝置已自動登出，請重新登入。', 'Signed in on another device. Web allows one device only, so this device was signed out. Please sign in again.'), true), 0);
 }
 const stepEmail = document.querySelector('#step-email');
 const stepCode = document.querySelector('#step-code');
@@ -137,7 +137,7 @@ stepEmail.addEventListener('submit', async (e) => {
   emailErr.classList.add('hidden');
   const email = (emailInput.value || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    emailErr.textContent = '請輸入有效電郵 / Enter a valid email';
+    emailErr.textContent = bi('請輸入有效電郵', 'Enter a valid email');
     emailErr.classList.remove('hidden');
     return;
   }
@@ -185,7 +185,7 @@ stepCode.addEventListener('submit', async (e) => {
   otpErr.classList.add('hidden');
   const code = digits.map((d) => d.value).join('');
   if (code.length !== 6) {
-    otpErr.textContent = '請輸入六位數驗證碼 / Enter the six-digit code';
+    otpErr.textContent = bi('請輸入六位數驗證碼', 'Enter the six-digit code');
     otpErr.classList.remove('hidden');
     return;
   }
@@ -200,7 +200,7 @@ stepCode.addEventListener('submit', async (e) => {
     location.replace(target);
   } catch (err) {
     const msg = (err?.status === 400 || err?.status === 404)
-      ? '驗證碼錯誤或已失效，請重新發送 / Code is wrong or expired'
+      ? bi('驗證碼錯誤或已失效，請重新發送', 'Code is wrong or expired — please resend')
       : err.message;
     otpErr.textContent = msg;
     otpErr.classList.remove('hidden');
