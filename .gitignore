@@ -6,3 +6,9 @@ Thumbs.db
 # Hostinger 本機狀態
 .state/
 state.json
+
+# 機密設定與快取（不得進版本庫）
+.reg-config.php
+reg/.tokcache
+.tokcache
+cache/

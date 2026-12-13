@@ -17,7 +17,40 @@
 AddType text/html .html
 DirectoryIndex index.html
 
-# 隱藏敏感檔
+# ============================================================
+# 安全封鎖（2026-12-13 安全加固）
+# ============================================================
+
+# 點目錄（.git / .tokcache 等）一律拒絕
+# 注意：下方 <FilesMatch "^\."> 只比對「檔名」，比對不到 /portal/.git/config
+#       （其檔名為 config），因此必須用 RewriteRule 攔截整段路徑。
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 允許 ACME / 標準 .well-known 路徑，其餘點目錄/點檔案全部 403
+  RewriteRule "(^|/)\.(?!well-known/)" - [F,L]
+
+  # 部署說明目錄不對外（內含根目錄 .htaccess 備份，會洩露部署結構）
+  RewriteRule "^deploy(/|$)" - [F,L]
+</IfModule>
+
+# 文件／備份／腳本類檔案禁止下載
+# README.md 曾隨部署公開，內含 Hostinger 帳戶、絕對路徑與自動部署 webhook
+<FilesMatch "\.(md|markdown|log|bak|old|sql|sh|ini|lock|dist|orig|tar|gz|zip)$">
+  Require all denied
+</FilesMatch>
+
+# 隱藏敏感檔（檔名層面）
 <FilesMatch "^\.">
   Require all denied
 </FilesMatch>
+
+# 安全響應頭（縱深防禦：點擊劫持、MIME 嗅探、Referrer 洩露、降級攻擊）
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+</IfModule>
