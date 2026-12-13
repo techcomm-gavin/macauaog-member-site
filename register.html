@@ -26,6 +26,11 @@
     <p class="muted small" data-i18n="reg.lede">填寫姓名、電話、電郵即可提交。我們會寄出認證信到你的電郵，點擊信中的連結即完成註冊，可即時登入打卡。</p>
 
     <form id="reg-form" class="steps" novalidate>
+  <!-- 蜜罐欄位：真人看不到、也不會填；自動化程式常會誤填，用於攔截機械人 -->
+  <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">
+    <label for="hp">請留空 / Leave this field empty</label>
+    <input type="text" id="hp" name="hp" tabindex="-1" autocomplete="off">
+  </div>
       <div class="field">
         <label for="name" data-i18n="reg.name">姓名</label>
         <input id="name" name="name" type="text" autocomplete="name" maxlength="40" required>
@@ -65,6 +70,6 @@
   </div>
 </main>
 
-<script type="module" src="/assets/reg-20261213g.js"></script>
+<script type="module" src="/assets/reg-20261214a.js"></script>
 </body>
 </html>

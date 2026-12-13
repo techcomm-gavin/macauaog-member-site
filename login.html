@@ -74,7 +74,14 @@ initLangSwitch();
 initHeader();
 
 const qs = new URLSearchParams(location.search);
-const nextParam = qs.get('next') || '';
+// 只接受站內絕對路徑：避免 ?next= 被當成跳往外部網站的釣魚跳板
+function safeNext(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.charAt(0) !== '/') return '';
+  if (s.startsWith('//') || s.indexOf('\\') !== -1 || s.indexOf(':') !== -1) return '';
+  return s;
+}
+const nextParam = safeNext(qs.get('next') || '');
 // 同一個網頁帳號只允許一部裝置；被其他電腦／瀏覽器登入取代時，講清楚原因。
 if (qs.get('kicked') === '1') {
   setTimeout(() => showStatusPair('你的帳戶已在另一部電腦／瀏覽器登入（網頁只允許一部裝置），此裝置已自動登出，請重新登入。', 'Signed in on another device. Web allows one device only, so this device was signed out. Please sign in again.', true), 0);

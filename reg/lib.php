@@ -13,6 +13,12 @@ const RATE_WINDOW   = 600;             // 同一 IP 10 分鐘
 const RATE_MAX      = 5;               // 最多 5 次提交
 const AES_AAD       = 'aog-register-v1';
 
+// 寄信配額：防止被當成免費發信通道（垃圾信轟炸 / 耗盡 SMTP 額度）
+const MAIL_COOLDOWN   = 600;             // 同一電郵 10 分鐘內只寄 1 封
+const MAIL_DAILY_MAX  = 3;               // 同一電郵 24 小時內最多 3 封
+const GLOBAL_DAILY_MAX = 60;             // 全站 24 小時內最多 60 封認證信
+const MIN_FILL_SECONDS = 2;              // 表單最短填寫時間（低於此值視為機械人）
+
 /** 設定檔候選位置：優先 public_html 根（git 部署範圍外），其次本目錄 */
 function config_paths(): array
 {
@@ -40,6 +46,24 @@ function cfg(): array
     throw new RuntimeException('config_missing');
 }
 
+/**
+ * 取出並驗證金鑰（十六進位）。格式不合規時直接拋錯（fail-closed），
+ * 絕不讓 hex2bin() 靜默回傳 false 而把 HMAC / AES 降級成空金鑰。
+ */
+function cfg_key(string $name, int $minBytes): string
+{
+    $v = cfg()[$name] ?? '';
+    if (!is_string($v) || strlen($v) < $minBytes * 2 || strlen($v) % 2 !== 0
+        || preg_match('/^[0-9a-fA-F]+$/', $v) !== 1) {
+        throw new RuntimeException('config_key_invalid:' . $name);
+    }
+    $raw = hex2bin($v);
+    if ($raw === false || strlen($raw) < $minBytes) {
+        throw new RuntimeException('config_key_invalid:' . $name);
+    }
+    return $raw;
+}
+
 /* ---------------- 編碼工具 ---------------- */
 
 function b64u(string $s): string
@@ -64,7 +88,7 @@ function b64u_decode(string $s): string
 
 function aes_encrypt(string $plain): string
 {
-    $key  = hex2bin((string) cfg()['aes_key']);
+    $key  = cfg_key('aes_key', 32);
     $nonce = random_bytes(12);
     $tag   = '';
     $ct    = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, AES_AAD, 16);
@@ -80,7 +104,7 @@ function aes_decrypt(string $blob): string
     if (strlen($raw) < 29) {
         throw new RuntimeException('payload_invalid');
     }
-    $key   = hex2bin((string) cfg()['aes_key']);
+    $key   = cfg_key('aes_key', 32);
     $nonce = substr($raw, 0, 12);
     $tag   = substr($raw, 12, 16);
     $ct    = substr($raw, 28);
@@ -103,7 +127,7 @@ function jwt_issue(array $data, int $ttl = TOKEN_TTL): array
 
     $head    = b64u(json_encode(['alg' => 'HS256', 'typ' => 'JWT'], JSON_UNESCAPED_SLASHES));
     $payload = b64u(json_encode(['d' => aes_encrypt(json_encode($inner, JSON_UNESCAPED_UNICODE)), 'exp' => $exp], JSON_UNESCAPED_SLASHES));
-    $sig     = b64u(hash_hmac('sha256', $head . '.' . $payload, hex2bin((string) cfg()['jwt_secret']), true));
+    $sig     = b64u(hash_hmac('sha256', $head . '.' . $payload, cfg_key('jwt_secret', 16), true));
 
     return [$head . '.' . $payload . '.' . $sig, $jti, $exp];
 }
@@ -115,7 +139,7 @@ function jwt_parse(string $token): array
         throw new RuntimeException('token_malformed');
     }
     [$head, $payload, $sig] = $parts;
-    $expect = b64u(hash_hmac('sha256', $head . '.' . $payload, hex2bin((string) cfg()['jwt_secret']), true));
+    $expect = b64u(hash_hmac('sha256', $head . '.' . $payload, cfg_key('jwt_secret', 16), true));
     if (!hash_equals($expect, $sig)) {
         throw new RuntimeException('signature_invalid');
     }
@@ -215,17 +239,107 @@ function pb_admin(): string
 
 /* ---------------- 請求工具 ---------------- */
 
+/**
+ * 真實來源 IP。
+ * 只採信 REMOTE_ADDR（傳輸層對端位址），因為任何訪客都可以自行送出
+ * CF-Connecting-IP / X-Forwarded-For 偽造來源以繞過限流。
+ * 若日後把站點放到 Cloudflare 之類的反向代理後面，才把代理回源 IP 寫入
+ * 設定檔 cfg()['trusted_proxies']，屆時才會採信其轉發標頭。
+ */
 function client_ip(): string
 {
-    foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $k) {
-        if (!empty($_SERVER[$k])) {
+    $remote = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    if (filter_var($remote, FILTER_VALIDATE_IP) === false) {
+        return '0.0.0.0';
+    }
+
+    $trusted = [];
+    try {
+        $trusted = cfg()['trusted_proxies'] ?? [];
+    } catch (RuntimeException $e) {
+        $trusted = [];
+    }
+    if (is_array($trusted) && $trusted !== [] && in_array($remote, $trusted, true)) {
+        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR'] as $k) {
+            if (empty($_SERVER[$k])) {
+                continue;
+            }
             $ip = trim(explode(',', (string) $_SERVER[$k])[0]);
-            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+            if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
                 return $ip;
             }
         }
     }
-    return '0.0.0.0';
+    return $remote;
+}
+
+/** 轉義 PocketBase filter 字串值，避免注入 / 語法錯誤 */
+function pb_filter_str(string $v): string
+{
+    return str_replace(['\\', '"', "\r", "\n"], ['\\\\', '\\"', '', ''], $v);
+}
+
+/* ---------------- 濫用防護 ---------------- */
+
+/** 統計 registrations 符合條件的筆數（失敗即拋錯，不靜默放行） */
+function reg_count(string $filter, string $admin): int
+{
+    $r = pb_http('GET', '/api/collections/registrations/records?perPage=1&filter=' . urlencode($filter), null, $admin);
+    if (($r['code'] ?? 0) !== 200) {
+        throw new RuntimeException('pb_query_failed');
+    }
+    return (int) ($r['data']['totalItems'] ?? 0);
+}
+
+/**
+ * 電郵 / 全局寄信配額。
+ * 回傳 null 表示可以寄；否則回傳 'email'（該電郵額度用盡）或 'global'（全站額度用盡）。
+ */
+function mail_quota_state(string $email, string $admin): ?string
+{
+    $now   = time();
+    $iso10 = gmdate('Y-m-d\TH:i:s\Z', $now + TOKEN_TTL - MAIL_COOLDOWN);
+    $iso24 = gmdate('Y-m-d\TH:i:s\Z', $now + TOKEN_TTL - 86400);
+
+    // 已標記 failed 的紀錄不佔配額（寄信失敗不該懲罰使用者）
+    $ef = 'email="' . pb_filter_str($email) . '" && exp >= "' . $iso24 . '" && state != "failed"';
+    $r  = pb_http('GET', '/api/collections/registrations/records?perPage=50&fields=exp&sort=-exp&filter=' . urlencode($ef), null, $admin);
+    if (($r['code'] ?? 0) !== 200) {
+        throw new RuntimeException('pb_query_failed');
+    }
+    $items = (array) ($r['data']['items'] ?? []);
+    $recent = 0;
+    foreach ($items as $it) {
+        $exp = (string) ($it['exp'] ?? '');
+        if ($exp !== '' && strcmp($exp, $iso10) >= 0) {
+            $recent++;
+        }
+    }
+    if ($recent >= 1 || count($items) >= MAIL_DAILY_MAX) {
+        return 'email';
+    }
+
+    if (reg_count('exp >= "' . $iso24 . '" && state != "failed"', $admin) >= GLOBAL_DAILY_MAX) {
+        return 'global';
+    }
+    return null;
+}
+
+/**
+ * 低成本機械人攔截：隱藏蜜罐欄位必須為空，且填表時間不得短於 MIN_FILL_SECONDS。
+ * 純前端資料可被偽造，作用是抬高自動化門檻，不是唯一防線。
+ */
+function human_check(array $in): bool
+{
+    if (trim((string) ($in['hp'] ?? '')) !== '') {
+        return false;
+    }
+    $ts = (int) ($in['ts'] ?? 0);
+    if ($ts <= 0) {
+        return false;
+    }
+    $elapsed = time() - $ts;
+    return $elapsed >= MIN_FILL_SECONDS && $elapsed <= 86400;
 }
 
 function json_out(int $code, array $body): void
