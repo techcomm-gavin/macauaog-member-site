@@ -11,6 +11,18 @@
   .gather { background: #fff; border: 1px solid var(--grey-200); border-radius: var(--radius); padding: 16px 18px; }
   .gather h3 { margin-bottom: 6px; }
   .gather .meta { font-size: 14px; color: var(--grey-600); }
+  /* 教會異象海報 */
+  .vision { display: grid; gap: 14px; }
+  .vision-head h2 { margin-bottom: 8px; }
+  .vision-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .vision-tags li { font-size: 13px; padding: 4px 12px; border-radius: 999px; background: #f4efe7; color: #6b5335; border: 1px solid #e7ddcf; }
+  .vision-thumb { display: block; width: 100%; max-width: 420px; margin: 4px auto 0; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+  .vision-thumb img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 8px 26px rgba(60,45,25,.18); }
+  .vision-hint { font-size: 13px; color: var(--grey-600); text-align: center; margin: 0; }
+  .lightbox { position: fixed; inset: 0; z-index: 999; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(20,16,10,.88); }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
+  .lightbox .lb-close { position: absolute; top: 12px; right: 14px; width: 40px; height: 40px; font-size: 26px; line-height: 1; color: #fff; background: rgba(0,0,0,.35); border: 0; border-radius: 50%; cursor: pointer; }
 </style>
 <link rel="icon" href="/assets/favicon.svg?v=20261209a" type="image/svg+xml">
 </head>
@@ -42,6 +54,17 @@
 </section>
 
 <main class="wrap">
+  <section id="vision" class="card vision">
+    <div class="vision-head">
+      <h2 id="vision-title">教會異象與七大方向</h2>
+      <ul class="vision-tags" id="vision-tags"></ul>
+    </div>
+    <button class="vision-thumb" id="vision-open" type="button">
+      <img id="vision-img" src="/assets/vision-20261213a.jpg" alt="教會異象與七大方向海報" width="1200" height="1600" loading="lazy" decoding="async">
+    </button>
+    <p class="vision-hint" id="vision-hint">點擊海報可放大查看</p>
+  </section>
+
   <section class="card">
     <div class="row between">
       <div>
@@ -71,6 +94,11 @@
   </div>
 </footer>
 
+<div class="lightbox" id="vision-lightbox" role="dialog" aria-modal="true">
+  <button class="lb-close" id="vision-close" type="button" aria-label="關閉">×</button>
+  <img src="/assets/vision-20261213a.jpg" alt="">
+</div>
+
 <script type="module">
 import { dataLabel, 
   pb, t, bi, lang, initLangSwitch, initHeader, esc, fmtDate, currentUser,
@@ -80,12 +108,49 @@ import { dataLabel,
 
 initLangSwitch();
 initHeader();
-window.addEventListener('langchange', () => { paintTitle(); render(); });
+window.addEventListener('langchange', () => { paintTitle(); paintVision(); render(); });
 
 function paintTitle() {
   document.title = `${t('page.title.home')} — ${t('brand.name')}`;
 }
 paintTitle();
+
+/* 教會異象海報：標題、七大方向、提示文字跟隨語言切換 */
+const VISION_TAGS = [
+  ['聖靈充滿', 'Spirit-filled'],
+  ['禱告祭壇', 'Prayer Altar'],
+  ['敬拜祭壇', 'Worship Altar'],
+  ['小組教會', 'Cell Church'],
+  ['宣教認獻', 'Mission Giving'],
+  ['藝術佈道', 'Arts Evangelism'],
+  ['青年事工', 'Youth Ministry'],
+];
+
+function paintVision() {
+  const title = document.getElementById('vision-title');
+  const tags = document.getElementById('vision-tags');
+  const hint = document.getElementById('vision-hint');
+  const img = document.getElementById('vision-img');
+  if (title) title.textContent = bi('教會異象與七大方向', 'Our Vision & Seven Directions');
+  if (tags) tags.innerHTML = VISION_TAGS.map(([zh, en]) => `<li>${esc(bi(zh, en))}</li>`).join('');
+  if (hint) hint.textContent = bi('點擊海報可放大查看', 'Tap the poster to enlarge');
+  if (img) img.alt = bi('教會異象與七大方向海報', 'Church vision and seven directions poster');
+}
+
+function initVision() {
+  paintVision();
+  const box = document.getElementById('vision-lightbox');
+  const openBtn = document.getElementById('vision-open');
+  const closeBtn = document.getElementById('vision-close');
+  if (!box) return;
+  const open = () => box.classList.add('open');
+  const close = () => box.classList.remove('open');
+  if (openBtn) openBtn.addEventListener('click', open);
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+initVision();
 
 let cache = [];
 
